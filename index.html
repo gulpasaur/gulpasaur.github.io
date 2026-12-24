@@ -38,6 +38,7 @@ small{font-size:14px;display:block;margin-top:22px}
 <div><h2>Tastes of</h2><div id="top"></div></div>
 <div><h2>Did it eat yours?</h2><form id="f"><input id="q" maxlength="12" placeholder="Ticker" aria-label="Ticker" autocomplete="off"><button>Look inside</button></form><p id="a" role="status">Launch while this page is open and Gulp will swallow it.</p></div>
 </section>
+<section class="low" id="more" hidden></section>
 <small>Live launches come from the PumpPortal feed and buys are read from the Solana chain. Your Gulp lives in this browser and only eats while the page is open. Rude names show as ???. <span id="nc">Gulp has no coin.</span> Made by <a href="https://x.com/Gulpasaur">@Gulpasaur</a>.</small>
 </main>
 <script>
@@ -52,7 +53,8 @@ const ro=new ResizeObserver(()=>{size();draw(T)});ro.observe(cv);size();
 const hash=s=>{let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h};
 const rad=()=>Math.min(W*.4,H*.37)*(.74+.26*Math.min(1,Math.log10(n+1)/3.2));
 const talk=(s,t=2.6)=>{say=s;sayT=t};
-function eat(f,quiet){const[s,k,gold]=f;if(gold){body.push({s,c:GOLD,p:quiet?1:0});if(body.length>190)body.shift();if(!quiet){chew=.55;burp=.7;talk('Someone fed me '+k.toFixed(2)+' SOL'+(coin&&coin.test?'.':' of GULPASAUR.'),4)}$('last').textContent='Just swallowed a '+k.toFixed(2)+' SOL buy'+(coin&&coin.test?'.':' of GULPASAUR.');return}
+const hook=(...a)=>{try{window.gulpHook&&window.gulpHook(...a)}catch{}};
+function eat(f,quiet){const[s,k,gold]=f;hook('eat',f,quiet);if(gold){body.push({s,c:GOLD,p:quiet?1:0});if(body.length>190)body.shift();if(!quiet){chew=.55;burp=.7;talk('Someone fed me '+k.toFixed(2)+' SOL'+(coin&&coin.test?'.':' of GULPASAUR.'),4)}$('last').textContent='Just swallowed a '+k.toFixed(2)+' SOL buy'+(coin&&coin.test?'.':' of GULPASAUR.');return}
   n++;cnt[s]=(cnt[s]||0)+1;
   body.push({s,c:C[hash(s)%C.length],p:quiet?1:0});if(body.length>190)body.shift();
   if(quiet)return;chew=.55;
@@ -133,9 +135,9 @@ else fetch('coin.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(c=>{
   if(B58.test(c.escrow||'')){$('lk').hidden=false;$('lk').href='https://solscan.io/account/'+c.escrow;$('lt').textContent='The maker bought '+(+c.devBuy||0)+' SOL at launch and locked all of it until '+new Date(c.lockedUntil*1000).toUTCString().slice(5,22)+' UTC. It cannot be sold before then.'}
   watch()}).catch(()=>{});
 function feed(){let w,beat;const again=()=>{clearTimeout(beat);if(!w)return;w.onclose=null;w.close();w=null;live=false;$('last').textContent='The feed went quiet. Trying again.';setTimeout(feed,wait*1000);wait=Math.min(60,wait*2)};
-  w=new WebSocket('wss://pumpportal.fun/api/data');w.onopen=()=>{w.send('{"method":"subscribeNewToken"}');beat=setTimeout(again,60000)};w.onclose=again;
-  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.txType!=='create'||(m.pool&&m.pool!=='pump'))return;live=true;wait=2;clearTimeout(beat);beat=setTimeout(again,60000);
-    const f=[clean(m.symbol),+m.solAmount||0];if(document.hidden||calm){eat(f,true);body.forEach(b=>b.p=1);panel(f[0]);if(calm)draw(1)}else{food.push(f);while(food.length>12)eat(food.shift(),true)}}}
+  w=new WebSocket('wss://pumpportal.fun/api/data');w.onopen=()=>{w.send('{"method":"subscribeNewToken"}');w.send('{"method":"subscribeMigration"}');beat=setTimeout(again,60000)};w.onclose=again;
+  w.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.txType==='migrate'){hook('grad',m);return}if(m.txType!=='create'||(m.pool&&m.pool!=='pump'))return;live=true;wait=2;clearTimeout(beat);beat=setTimeout(again,60000);
+    const f=[clean(m.symbol),+m.solAmount||0,0,{m:m.mint,c:m.bondingCurveKey}];if(document.hidden||calm){eat(f,true);body.forEach(b=>b.p=1);panel(f[0]);if(calm)draw(1)}else{food.push(f);while(food.length>12)eat(food.shift(),true)}}}
 function step(dt){T+=dt;const my=H-rad()*1.28-14;next-=dt;
   if(next<=0&&food.length){air.push({f:food.shift(),x:W/2+(Math.random()-.5)*W*.7,y:-20,v:60,r:(Math.random()-.5)*.6,x0:0});next=food.length>3?.35:.6}
   for(const f of air){f.v+=230*dt;f.y+=f.v*dt;f.x+=(W/2-f.x)*Math.min(1,dt*2.6*(.3+f.y/my));f.r*=1-dt}
@@ -148,6 +150,6 @@ if(calm)draw(1);else requestAnimationFrame(function f(t){const dt=Math.min(.05,(
 $('save').addEventListener('click',()=>{const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const x=o.getContext('2d');x.fillStyle='#ffd23f';x.fillRect(0,0,o.width,o.height);x.drawImage(cv,0,0);x.fillStyle='#10291c';x.font='800 '+Math.round(o.width*.03)+'px Nunito,sans-serif';x.fillText('Eaten so far: '+n.toLocaleString('en-US'),o.width*.03,o.width*.05);const a=document.createElement('a');a.download='my-gulp.png';a.href=o.toDataURL('image/png');a.click()});
 $('f').addEventListener('submit',e=>{e.preventDefault();const s=$('q').value.trim().toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');if(!s)return;hit=s;hitT=6;const k=cnt[s]||0;
   $('a').textContent=k?s+' is in there, '+k+(k===1?' time.':' times.')+(body.some(b=>b.s===s)?' Look for the red one.':' It is digested by now.'):'No '+s+' yet, at least not while this page was open.';talk(k?'Yes. I remember '+s+'.':s+'? Not yet. Is it tasty?',4);if(calm)draw(1)});
-window.gulp={step,draw,eat,panel,t:()=>T,n:()=>n,stage:v=>{stage=v;grew=2.5}};
+window.gulp={step,draw,eat,panel,t:()=>T,n:()=>n,stage:v=>{stage=v;grew=2.5},talk,rpc,clean,cv,STEPS,PARTS,coin:()=>coin,sold:()=>sold,grown:()=>stage,live:()=>live,spit:(x,y)=>{const i=air.findIndex(f=>Math.hypot(f.x-x,f.y-y)<48);return i<0?null:air.splice(i,1)[0].f}};
 }
-</script></body></html>
+</script><script src="more.js"></script></body></html>
