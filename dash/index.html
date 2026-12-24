@@ -112,7 +112,7 @@ function draw(){x.setTransform(scale,0,0,scale,0,0);x.fillStyle=BG;x.fillRect(0,
     const cc=S.lost>0?PINK:G.chain>1?'#7be0a4':DIM;T(x,'×'+G.chain.toFixed(1),28+nw,50,'400 20px Chango,Impact,sans-serif',cc,'left');x.font='400 20px Chango,Impact,sans-serif';const cw=x.measureText('×'+G.chain.toFixed(1)).width;
     // the free turn: lit while the next tap costs nothing
     x.beginPath();x.arc(42+nw+cw,43,6,0,7);if(G.charge>0){x.fillStyle='#7be0a4';x.fill()}else{x.strokeStyle=G.chain>1?PINK:DIM;x.lineWidth=2;x.stroke()}
-    T(x,'#'+COURSE,W-62,34,'800 13px Nunito,sans-serif',DIM,'right');if(S.best)T(x,'best '+S.best.toFixed(2),W-62,52,'800 12px Nunito,sans-serif',DIM,'right');
+    T(x,'#'+COURSE+(S.best?'  ·  best '+S.best.toFixed(2):''),W-62,30,'800 12px Nunito,sans-serif',DIM,'right');
     const k=Math.min(1,G.t/P.len);x.fillStyle='rgba(255,243,214,.1)';x.beginPath();x.roundRect(16,64,W-32,6,3);x.fill();x.fillStyle=CREAM;x.beginPath();x.roundRect(16,64,Math.max(6,(W-32)*k),6,3);x.fill()}};
   scene(x,true);
   if(m!=='ready'){x.fillStyle='#101d2e';x.fillRect(-20,-20,W+40,96);x.fillStyle='rgba(255,243,214,.12)';x.fillRect(0,76,W,1.5)}hud();
