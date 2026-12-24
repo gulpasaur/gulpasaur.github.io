@@ -20,9 +20,10 @@ canvas#g{display:block;touch-action:none;background:#ffd23f;cursor:pointer}
 #box .gh{background:#fff3d6;color:#10291c}#row{display:flex;gap:8px}#row>*{flex:1}
 #mute{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:3px solid #10291c;background:#fff3d6;font:800 16px Nunito,sans-serif;color:#10291c;cursor:pointer;padding:0}
 #share{display:none}
+#fl{position:fixed;inset:0;background:#d92b2b;opacity:0;pointer-events:none}
 </style></head><body>
 <div id="wrap"><canvas id="g" aria-label="Gulp game. Tap or press space to shut Gulp's mouth on fake coins."></canvas>
-<button id="mute" type="button" aria-label="Sound on or off">♪</button>
+<div id="fl"></div><button id="mute" type="button" aria-label="Sound on or off">♪</button>
 <div id="end"><div id="box"><div class="k">GULP GOT IT RIGHT</div><div id="sc"></div><div id="grid"></div><div id="ln"></div><div id="bs"></div>
 <a id="px" target="_blank" rel="noopener">Post on X</a><div id="row"><button id="save" type="button" class="gh">Save picture</button><button id="again" type="button" class="gh">Play again</button></div></div></div>
 <canvas id="share" width="1080" height="1350"></canvas></div>
@@ -57,7 +58,7 @@ function plan(){// 15 things, 7 fake. First is real, second is a bomb, so the ru
     out.push({real:!!real[i],kind,T:1.75-.8*(i/(N-1)),x0:40+Math.random()*(W-80),spin:2+(Math.random()*2|0)})}return out}
 // ---------- state ----------
 const MX=W/2,MY=H-150,GR=128,SHUT=.42;let S;
-function reset(){S={mode:'ready',best:localStorage.gulpBestA===undefined?-1:+localStorage.gulpBestA,q:[],i:-1,it:null,wait:0,shut:0,res:[],score:0,parts:[],pops:[],shake:0,flash:0,emo:'',emoT:0,miss:0,dead:false,sq:0,blink:2,t:0,endAt:0,junk:[],newBest:false,taps:0}}
+function reset(){S={mode:'ready',best:localStorage.gulpBest3===undefined?-1:+localStorage.gulpBest3,q:[],i:-1,it:null,wait:0,shut:0,res:[],score:0,parts:[],pops:[],shake:0,flash:0,emo:'',emoT:0,miss:0,dead:false,sq:0,blink:2,t:0,endAt:0,junk:[],newBest:false,taps:0}}
 reset();
 function burst(px,py,col,n,sp=170,g=520){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=sp*(.3+Math.random());S.parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,life:.5+Math.random()*.4,t:0,col,s:2+Math.random()*4,g})}}
 const pop=(txt,col,y=MY-150,big=true)=>S.pops.push({x:MX,y,t:0,txt,col,big});
@@ -78,7 +79,7 @@ function resolve(){const it=S.it,blocked=S.shut>0;S.it=null;let ok;
 function shut(){if(S.shut>0||S.mode!=='play')return;S.shut=SHUT;S.taps++;SFX.shut();buzz(6)}
 const GRADES=[[0,'Gulp will eat anything.'],[4,'Gulp has a stomach ache.'],[8,'Not bad. Gulp lasted a while.'],[11,'Sharp eyes.'],[13,'Almost nothing fools Gulp.'],[15,'Perfect. Nothing fools Gulp.']];
 const grade=s=>GRADES.filter(l=>s>=l[0]).pop()[1],grid=()=>S.res.map(o=>o?'🟩':'🟥').join('')+'⬜'.repeat(N-S.res.length);
-function over(){S.mode='over';S.endAt=performance.now();S.newBest=S.score>S.best;if(S.newBest){S.best=S.score;localStorage.gulpBestA=S.score}
+function over(){S.mode='over';S.endAt=performance.now();S.newBest=S.score>S.best;if(S.newBest){S.best=S.score;localStorage.gulpBest3=S.score}
   S.score>=12?SFX.win():SFX.lose();setTimeout(showEnd,850)}
 function showEnd(){if(S.mode!=='over')return;$('sc').innerHTML=S.score+'<small> of '+N+'</small>';$('grid').textContent=grid();$('ln').textContent=(S.dead?'Three mistakes. ':'')+grade(S.score);$('bs').textContent=S.newBest&&S.score>0?'Your best so far':'Your best: '+S.best+' of '+N;$('end').classList.add('on');paintShare();
   $('px').href='https://x.com/intent/post?text='+encodeURIComponent('Gulp '+S.score+'/'+N+'\n'+grid()+'\n'+grade(S.score)+' Can you spot the fake coins?')+'&url='+encodeURIComponent(SITE)}
@@ -150,7 +151,7 @@ function draw(){x.setTransform(scale,0,0,scale,0,0);const sh=S.shake**2*14;x.tra
     x.globalAlpha=.55+.45*Math.sin(S.t*4);x.font='800 19px Nunito,system-ui,sans-serif';x.fillText(matchMedia('(pointer:coarse)').matches?'Tap to start':'Click or press Space',W/2,292);x.globalAlpha=1;
     if(S.best>=0){x.font='800 14px Nunito,system-ui,sans-serif';x.fillText('Your best: '+S.best+' of '+N,W/2,H-24)}}
   else if(S.mode==='play'&&S.i<2&&it){x.fillStyle=INK;x.globalAlpha=.8;x.font='800 17px Nunito,system-ui,sans-serif';x.fillText(S.i===0?'Real coin. Do nothing.':'Fake! Tap now to shut.',W/2,H-24);x.globalAlpha=1}
-  if(S.flash>0){x.fillStyle='rgba(217,43,43,'+S.flash*.3+')';x.fillRect(-20,-20,W+40,H+40)}}
+  $('fl').style.opacity=S.flash>0?S.flash*.3:0}
 function paintShare(){const c=$('share'),g=c.getContext('2d');g.fillStyle='#ffd23f';g.fillRect(0,0,1080,1350);g.fillStyle=INK;g.textAlign='left';g.textBaseline='alphabetic';
   g.font='800 40px Nunito,sans-serif';g.fillText('CAN YOU SPOT THE FAKE COINS?',70,120,940);g.fillStyle='#d92b2b';g.font='400 330px Chango,Impact,sans-serif';g.fillText(S.score,60,470);const w=g.measureText(S.score).width;g.fillStyle=INK;g.font='400 110px Chango,Impact,sans-serif';g.fillText('of '+N,90+w,470);
   for(let i=0;i<N;i++){g.fillStyle=i>=S.res.length?'rgba(16,41,28,.15)':S.res[i]?'#1f7a4a':'#d92b2b';g.beginPath();g.roundRect(70+i*63,540,52,52,12);g.fill()}
