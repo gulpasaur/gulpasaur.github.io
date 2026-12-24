@@ -5,7 +5,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
 <style>
-html,body{margin:0;height:100%;background:#101a2b;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#101a2b;overflow:hidden;touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 canvas#g{display:block;touch-action:none;cursor:pointer}
 #mute{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,243,214,.12);font:800 16px Nunito,sans-serif;color:#fff3d6;cursor:pointer;padding:0}
@@ -79,20 +79,21 @@ const S={mode:'ready',parts:[],pops:[],shake:0,flash:0,sq:0,blink:2,t:0,endAt:0,
 let drag=null;
 function burst(px,py,col,n,sp=170){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=sp*(.3+Math.random());S.parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.35+Math.random()*.35,t:0,col,s:2+Math.random()*3})}}
 const FX={bounce(v){if(v<40)return;S.sq=Math.min(1,v/500);tone(180+v*.5,.05,'square',Math.min(.12,.03+v/6000));burst(G.b.x,G.b.y,'rgba(255,243,214,.7)',Math.min(8,2+v/120|0),90);if(v>450){S.shake=Math.max(S.shake,.22);buzz(6)}},
-  eat(ace){S.stop=.07;S.sq=1;const c=G.course[G.room].coin;burst(c[0],c[1],GOLD,ace?34:18,ace?340:240);burst(c[0],c[1],'#fff',6,140);[523,784,1046].forEach((f,i)=>tone(f,.12,'triangle',.18,0,i*.05));if(ace){tone(1568,.25,'triangle',.16,0,.16);S.shake=Math.max(S.shake,.45);S.pops.push({x:W/2,y:300,t:0,txt:'ONE SHOT!',col:MINT,big:1})}else S.pops.push({x:W/2,y:300,t:0,txt:G.roomShots+' shots',col:YEL,big:1});buzz(ace?[15,30,15,30,25]:[10,30,10]);S.wipe=.5},
-  thorn(px,py){S.shake=1;S.flash=1;burst(px,py,PINK,20,280);burst(px,py,GRN,12,220);noise(.35,.5);tone(170,.4,'sawtooth',.22,.3);S.pops.push({x:px,y:py-20,t:0,txt:'THORN +1',col:PINK});buzz([50,40,70])},
-  room(){tone(330,.08,'square',.06);tone(440,.1,'square',.06,0,.08)},settle(){},
+  eat(ace){drag=null;S.stop=.07;S.sq=1;const c=G.course[G.room].coin;burst(c[0],c[1],GOLD,ace?34:18,ace?340:240);burst(c[0],c[1],'#fff',6,140);[523,784,1046].forEach((f,i)=>tone(f,.12,'triangle',.18,0,i*.05));if(ace){tone(1568,.25,'triangle',.16,0,.16);S.shake=Math.max(S.shake,.45);S.pops.push({x:W/2,y:300,t:0,txt:'ONE SHOT!',col:MINT,big:1})}else S.pops.push({x:W/2,y:300,t:0,txt:G.roomShots+' shots',col:YEL,big:1});buzz(ace?[15,30,15,30,25]:[10,30,10]);S.wipe=.5},
+  thorn(px,py){drag=null;S.shake=1;S.flash=1;burst(px,py,PINK,20,280);burst(px,py,GRN,12,220);noise(.35,.5);tone(170,.4,'sawtooth',.22,.3);S.pops.push({x:px,y:Math.max(TOP+56,py-20),t:0,txt:'THORN +1',col:PINK});buzz([50,40,70])},
+  room(){drag=null;tone(330,.08,'square',.06);tone(440,.1,'square',.06,0,.08)},settle(){},
   done(){S.mode='over';S.endAt=performance.now();[523,659,784,1046,1318].forEach((f,i)=>tone(f,.22,'triangle',.18,0,i*.09));S.newBest=!S.best||G.shots<S.best||(G.shots===S.best&&G.t<S.bestT);if(S.newBest){S.best=G.shots;S.bestT=G.t;localStorage[bestKey]=G.shots;localStorage[bestKey+'t']=G.t.toFixed(2)}
     paintShare();$('px').href='https://x.com/intent/post?text='+encodeURIComponent('Gulp Sling, course #'+COURSE+': '+G.shots+' shots, '+G.aces+' in one. '+G.per.join('-')+'. Same six rooms for everyone today:')+'&url='+encodeURIComponent(SITE);setTimeout(()=>{if(S.mode==='over')$('acts').classList.add('on')},650)}};
 const line=n=>n<=7?'Did you draw the course yourself?':n<=9?'Banker. Barely a wasted shot.':n<=12?'Clean. A few to shave off.':n<=16?'Not bad. The walls helped.':n<=22?'The thorns enjoyed that.':'Gulp is dizzy.';
 function begin(){G=newGame();S.mode='play';S.parts=[];S.pops=[];S.trail=[];drag=null;$('acts').classList.remove('on');wake();FX.room()}
 // ---------- input: pull back anywhere, let go to shoot ----------
 const pos=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width*W,y:(e.clientY-b.top)/b.height*H}};
-cv.addEventListener('pointerdown',e=>{e.preventDefault();wake();if(S.mode==='ready'){begin();return}if(S.mode==='over'){if(performance.now()-S.endAt>500)begin();return}
-  if(G.phase!=='play')return;const p=pos(e);drag={x:p.x,y:p.y,cx:p.x,cy:p.y};try{cv.setPointerCapture(e.pointerId)}catch{}tone(260,.03,'sine',.05)});
-cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e);const was=shotOf(drag.cx-drag.x,drag.cy-drag.y);drag.cx=p.x;drag.cy=p.y;const now=shotOf(p.x-drag.x,p.y-drag.y);if(now&&(!was||Math.floor(now.k*8)!==Math.floor(was.k*8))){tone(200+now.k*500,.025,'triangle',.05);if(now.k>=1&&(!was||was.k<1))buzz(8)}});
+const ui=e=>e.target.closest&&e.target.closest('#mute,#acts');
+addEventListener('pointerdown',e=>{if(ui(e))return;e.preventDefault();wake();if(S.mode==='ready')begin();else if(S.mode==='over'){if(performance.now()-S.endAt>500)begin();return}
+  if(G.phase!=='play')return;const p=pos(e);drag={x:p.x,y:p.y,cx:p.x,cy:p.y};tone(260,.03,'sine',.05)},{passive:false});
+addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e);const was=shotOf(drag.cx-drag.x,drag.cy-drag.y);drag.cx=p.x;drag.cy=p.y;const now=shotOf(p.x-drag.x,p.y-drag.y);if(now&&(!was||Math.floor(now.k*8)!==Math.floor(was.k*8))){tone(200+now.k*500,.025,'triangle',.05);if(now.k>=1&&(!was||was.k<1))buzz(8)}});
 const up=e=>{if(!drag)return;const s=shotOf(drag.cx-drag.x,drag.cy-drag.y);drag=null;if(s&&S.mode==='play'&&launch(G,s.vx,s.vy)){S.sq=1;tone(300+s.k*500,.12,'sawtooth',.12,.5);noise(.08,.15+.2*s.k,1800);buzz(10+s.k*20|0);burst(G.b.x,G.b.y,'rgba(255,243,214,.6)',6,120)}};
-cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{drag=null});
+addEventListener('pointerup',up);addEventListener('pointercancel',()=>{drag=null});
 addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(S.mode==='ready')begin();else if(S.mode==='over'&&performance.now()-S.endAt>500)begin()}});
 $('save').onclick=()=>$('share').toBlob(async b=>{const f=new File([b],'gulp-sling-course-'+COURSE+'.png',{type:'image/png'});try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch{}const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
 // ---------- frame ----------
