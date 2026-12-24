@@ -1,0 +1,157 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Gulp: can you spot the fake coin?</title>
+<meta name="description" content="15 coins fly at Gulp. Let the real ones in. Tap to shut its mouth on the fakes. One button, 40 seconds.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:linear-gradient(#ffd23f 0 50%,#f2b90f 50% 100%) fixed;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas#g{display:block;touch-action:none;background:#ffd23f;cursor:pointer}
+#end{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-family:Nunito,system-ui,sans-serif;color:#10291c;background:rgba(16,41,28,.35)}
+#end.on{display:flex}
+#box{width:min(86vw,330px);background:#fff3d6;border:4px solid #10291c;border-radius:26px;padding:16px 18px;text-align:center;box-shadow:0 8px 0 #10291c;animation:pop .25s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:none;opacity:1}}
+#box .k{font-weight:800;font-size:13px;letter-spacing:.08em;opacity:.7}
+#sc{font:400 64px/1 Chango,Impact,sans-serif;color:#d92b2b;margin:6px 0 2px}#sc small{font-size:30px;color:#10291c}
+#grid{font-size:min(3.5vw,13.5px);white-space:nowrap;margin:6px 0 2px;line-height:1.25}
+#ln{font-weight:800;font-size:18px;margin:4px 0}#bs{font-weight:800;font-size:14px;opacity:.75;margin-bottom:10px}
+#box button,#box a{display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;height:52px;border:4px solid #10291c;border-radius:999px;font:800 18px Nunito,system-ui,sans-serif;background:#10291c;color:#fff3d6;cursor:pointer;text-decoration:none;margin-top:8px}
+#box .gh{background:#fff3d6;color:#10291c}#row{display:flex;gap:8px}#row>*{flex:1}
+#mute{position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;border:3px solid #10291c;background:#fff3d6;font:800 16px Nunito,sans-serif;color:#10291c;cursor:pointer;padding:0}
+#share{display:none}
+</style></head><body>
+<div id="wrap"><canvas id="g" aria-label="Gulp game. Tap or press space to shut Gulp's mouth on fake coins."></canvas>
+<button id="mute" type="button" aria-label="Sound on or off">♪</button>
+<div id="end"><div id="box"><div class="k">GULP GOT IT RIGHT</div><div id="sc"></div><div id="grid"></div><div id="ln"></div><div id="bs"></div>
+<a id="px" target="_blank" rel="noopener">Post on X</a><div id="row"><button id="save" type="button" class="gh">Save picture</button><button id="again" type="button" class="gh">Play again</button></div></div></div>
+<canvas id="share" width="1080" height="1350"></canvas></div>
+<script>
+'use strict';
+(()=>{
+const W=360,H=640,N=15,cv=document.getElementById('g'),x=cv.getContext('2d'),$=i=>document.getElementById(i),INK='#10291c',GOLD='#f5a800';
+const SITE=location.origin+location.pathname.replace(/index\.html$/,'');
+let scale=1;function fit(){const dpr=Math.min(devicePixelRatio||1,2.5),s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);scale=s*dpr}
+fit();addEventListener('resize',fit);
+// ---------- sound: tiny synth, no files ----------
+let AC=null,muted=localStorage.gulpMute==='1';$('mute').style.opacity=muted?.45:1;
+function tone(f,d,type='sine',v=.18,slide=0,at=0){if(muted||!AC)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,v=.35,fq=700){if(muted||!AC)return;const n=AC.sampleRate*d|0,b=AC.createBuffer(1,n,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n)**2;const s=AC.createBufferSource(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(AC.destination);s.start()}
+function wake(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch{}}if(AC&&AC.state==='suspended')AC.resume()}
+$('mute').onclick=e=>{e.stopPropagation();muted=!muted;localStorage.gulpMute=muted?'1':'0';$('mute').style.opacity=muted?.45:1;wake();tone(660,.08)};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
+// ---------- the fakes: each has one visible tell, easy ones first ----------
+const TIERS=[['bomb','red'],['goldbomb','eyes','crack'],['mirror','nobar','bite','hair']];
+const WHY={bomb:'a bomb',red:'a red dud',goldbomb:'a bomb painted gold',eyes:'a coin with eyes',crack:'a cracked coin',mirror:'a coin with the $ backwards',nobar:'a coin with S, not $',bite:'a coin with a bite out of it',hair:'a coin with a hairline crack'};
+const REACT={bomb:'boom',goldbomb:'boom',eyes:'alive',crack:'tooth',hair:'tooth',bite:'tooth',red:'sick',mirror:'sick',nobar:'sick'};
+function plan(){// 15 things, 7 fake. First is real, second is a bomb, so the rule teaches itself.
+  const rest=[];for(let i=0;i<7;i++)rest.push(1);for(let i=0;i<6;i++)rest.push(0);for(let i=rest.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[rest[i],rest[j]]=[rest[j],rest[i]]}
+  const real=[1,0,...rest],out=[];let lastK='';
+  for(let i=0;i<N;i++){const tier=i<4?0:i<9?1:2;let kind='real';if(!real[i]){const pool=TIERS[tier].concat(tier===2?['crack','eyes']:[]).filter(k=>k!==lastK);kind=i===1?'bomb':pool[Math.random()*pool.length|0];lastK=kind}
+    out.push({real:!!real[i],kind,T:1.75-.8*(i/(N-1)),x0:40+Math.random()*(W-80),spin:2+(Math.random()*2|0)})}return out}
+// ---------- state ----------
+const MX=W/2,MY=H-150,GR=128,SHUT=.42;let S;
+function reset(){S={mode:'ready',best:localStorage.gulpBestA===undefined?-1:+localStorage.gulpBestA,q:[],i:-1,it:null,wait:0,shut:0,res:[],score:0,parts:[],pops:[],shake:0,flash:0,emo:'',emoT:0,sq:0,blink:2,t:0,endAt:0,junk:[],newBest:false,taps:0}}
+reset();
+function burst(px,py,col,n,sp=170,g=520){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=sp*(.3+Math.random());S.parts.push({x:px,y:py,vx:Math.cos(a)*v,vy:Math.sin(a)*v-80,life:.5+Math.random()*.4,t:0,col,s:2+Math.random()*4,g})}}
+const pop=(txt,col,y=MY-150,big=true)=>S.pops.push({x:MX,y,t:0,txt,col,big});
+function next(){S.i++;if(S.i>=N){over();return}S.it=Object.assign({u:0},S.q[S.i]);tone(520,.05,'sine',.06)}
+function resolve(){const it=S.it,blocked=S.shut>0;S.it=null;let ok;
+  if(it.real&&!blocked){ok=true;S.emo='yum';S.emoT=.6;S.sq=1;pop('YUM','#1f7a4a');burst(MX,MY,GOLD,10);tone(392,.09,'triangle',.2);tone(587,.12,'triangle',.2,0,.08);buzz(10);S.wait=.5}
+  else if(!it.real&&blocked){ok=true;S.emo='smug';S.emoT=.7;S.shake=.35;pop('BLOCKED','#1f7a4a');burst(MX,MY-20,'#fff3d6',8,220);noise(.08,.4,2500);tone(880,.12,'square',.1);tone(1320,.18,'square',.07,0,.05);buzz(15);
+    S.junk.push({kind:it.kind,x:MX,y:MY-30,vx:(Math.random()<.5?-1:1)*(160+Math.random()*120),vy:-420,rot:0,vr:9,r:40});S.wait=.55}
+  else if(it.real&&blocked){ok=false;S.emo='sad';S.emoT=1.1;pop('THAT ONE WAS REAL','#d92b2b',MY-150,false);noise(.06,.3,2500);tone(330,.18,'triangle',.18,.6);tone(220,.3,'triangle',.18,.7,.16);buzz([20,40,20]);
+    S.junk.push({kind:'real',x:MX,y:MY-30,vx:(Math.random()<.5?-1:1)*90,vy:-330,rot:0,vr:5,r:40});S.wait=.95}
+  else{ok=false;const r=REACT[it.kind];S.emo=r;S.emoT=1.5;S.shake=r==='boom'?1:.5;S.flash=r==='boom'?1:.4;S.wait=1.45;buzz([50,30,80]);
+    if(r==='boom'){pop('BOOM','#d92b2b');noise(.5,.5);tone(120,.5,'sawtooth',.22,.3);burst(MX,MY,'#3a3a3a',26,300,-60);burst(MX,MY,'#d92b2b',14,320)}
+    else if(r==='tooth'){pop('CRUNCH','#d92b2b');noise(.12,.5,3000);tone(180,.2,'square',.15,.5);S.junk.push({kind:'toothbit',x:MX-20,y:MY-10,vx:-150,vy:-380,rot:0,vr:12,r:8})}
+    else if(r==='alive'){pop('IT WAS ALIVE','#d92b2b',MY-150,false);for(let k=0;k<5;k++)tone(500+k*130,.07,'square',.09,0,k*.07)}
+    else{pop('BLEH','#d92b2b');tone(260,.5,'sawtooth',.14,.45);burst(MX,MY+10,'#9bd13c',14,150)}
+    S.pops.push({x:MX,y:MY-196,t:-.25,txt:'It was '+WHY[it.kind]+'.',col:INK,small:true,long:true})}
+  S.res.push(ok);if(ok)S.score++}
+function shut(){if(S.shut>0||S.mode!=='play')return;S.shut=SHUT;S.taps++;noise(.04,.25,1800);tone(150,.07,'square',.12);buzz(6)}
+const GRADES=[[0,'Gulp will eat anything.'],[6,'Gulp has a stomach ache.'],[9,'Not bad. A few got through.'],[12,'Sharp eyes.'],[14,'Almost nothing fools Gulp.'],[15,'Perfect. Nothing fools Gulp.']];
+const grade=s=>GRADES.filter(l=>s>=l[0]).pop()[1],grid=()=>S.res.map(o=>o?'🟩':'🟥').join('');
+function over(){S.mode='over';S.endAt=performance.now();S.newBest=S.score>S.best;if(S.newBest){S.best=S.score;localStorage.gulpBestA=S.score}
+  const up=S.score>=12;[0,1,2].forEach(k=>tone(up?[523,659,784][k]:[392,330,262][k],.2,'triangle',.18,0,.3+k*.15));setTimeout(showEnd,850)}
+function showEnd(){if(S.mode!=='over')return;$('sc').innerHTML=S.score+'<small> of '+N+'</small>';$('grid').textContent=grid();$('ln').textContent=grade(S.score);$('bs').textContent=S.newBest&&S.score>0?'Your best so far':'Your best: '+S.best+' of '+N;$('end').classList.add('on');paintShare();
+  $('px').href='https://x.com/intent/post?text='+encodeURIComponent('Gulp '+S.score+'/'+N+'\n'+grid()+'\n'+grade(S.score)+' Can you spot the fake coins?')+'&url='+encodeURIComponent(SITE)}
+function start(){const best=S.best;reset();S.best=best;S.mode='play';S.q=plan();S.wait=.7;$('end').classList.remove('on');wake();tone(440,.08,'triangle');tone(660,.1,'triangle',.18,0,.09)}
+// ---------- input: one button ----------
+function press(){wake();if(S.mode==='ready')start();else if(S.mode==='play')shut()}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press()});
+addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();if(e.repeat)return;if(S.mode==='over'){if(performance.now()-S.endAt>1500)start()}else press()}});
+$('again').onclick=()=>start();
+$('save').onclick=()=>$('share').toBlob(async b=>{const f=new File([b],'gulp-'+S.score+'-of-'+N+'.png',{type:'image/png'});try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch{}const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+// ---------- update ----------
+function step(dt){S.t+=dt;S.blink-=dt;if(S.blink<-.12)S.blink=1.5+Math.random()*3;S.shut=Math.max(0,S.shut-dt);S.sq=Math.max(0,S.sq-dt*4);S.shake=Math.max(0,S.shake-dt*2.4);S.flash=Math.max(0,S.flash-dt*3);S.emoT=Math.max(0,S.emoT-dt);if(S.emoT<=0)S.emo='';
+  for(const p of S.parts){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=p.g*dt}S.parts=S.parts.filter(p=>p.t<p.life);for(const p of S.pops)p.t+=dt;S.pops=S.pops.filter(p=>p.t<(p.long?1.5:.9));
+  for(const j of S.junk){j.x+=j.vx*dt;j.y+=j.vy*dt;j.vy+=1100*dt;j.rot+=j.vr*dt}S.junk=S.junk.filter(j=>j.y<H+60);
+  if(S.mode!=='play')return;
+  if(S.it){S.it.u+=dt/S.it.T;if(S.it.u>=1)resolve()}else{S.wait-=dt;if(S.wait<=0)next()}}
+// ---------- draw ----------
+function face(g,kind,r,t){// a coin (or not) of radius r at the origin
+  const dark=kind==='bomb',red=kind==='red';g.fillStyle=INK;g.beginPath();g.arc(0,r*.08,r*1.07,0,7);g.fill();
+  g.fillStyle=dark?'#2b2b2b':red?'#d92b2b':GOLD;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.strokeStyle=INK;g.lineWidth=r*.09;g.stroke();
+  if(!dark&&!red){g.strokeStyle='rgba(255,255,255,.55)';g.lineWidth=r*.07;g.beginPath();g.arc(0,0,r*.78,3.5,4.9);g.stroke();g.strokeStyle='#b36b00';g.lineWidth=r*.05;g.beginPath();g.arc(0,0,r*.8,0,7);g.stroke()}
+  g.textAlign='center';g.textBaseline='middle';g.font='400 '+r*1.15+'px Chango,Impact,sans-serif';
+  if(dark){g.fillStyle='#fff3d6';g.font='400 '+r*.9+'px Chango,Impact,sans-serif';g.fillText('!',0,r*.06)}
+  else if(red){g.strokeStyle='#fff3d6';g.lineWidth=r*.18;g.lineCap='round';g.beginPath();g.moveTo(-r*.35,-r*.35);g.lineTo(r*.35,r*.35);g.moveTo(r*.35,-r*.35);g.lineTo(-r*.35,r*.35);g.stroke()}
+  else if(kind==='eyes'){g.fillStyle='#fff';for(const s of[-1,1]){g.beginPath();g.ellipse(s*r*.3,-r*.12,r*.2,r*.24,0,0,7);g.fill()}if(Math.sin(t*7)>-.75){g.fillStyle=INK;for(const s of[-1,1]){g.beginPath();g.arc(s*r*.3+Math.sin(t*5)*r*.06,-r*.1,r*.1,0,7);g.fill()}}g.strokeStyle='#b36b00';g.lineWidth=r*.08;g.beginPath();g.arc(0,r*.28,r*.28,.3,2.84);g.stroke()}
+  else{g.fillStyle='#b36b00';g.save();if(kind==='mirror')g.scale(-1,1);g.fillText(kind==='nobar'?'S':'$',0,r*.07);g.restore()}
+  if(kind==='bomb'||kind==='goldbomb'){g.strokeStyle=INK;g.lineWidth=r*.12;g.lineCap='round';g.beginPath();g.moveTo(r*.25,-r*.95);g.quadraticCurveTo(r*.55,-r*1.45,r*.95,-r*1.2);g.stroke();g.fillStyle=Math.sin(t*30)>0?'#d92b2b':'#fff3d6';g.beginPath();g.arc(r*.98,-r*1.2,r*.16,0,7);g.fill()}
+  if(kind==='crack'){g.strokeStyle=INK;g.lineWidth=r*.09;g.lineJoin='round';g.beginPath();g.moveTo(-r*.2,-r);g.lineTo(r*.1,-r*.45);g.lineTo(-r*.25,-r*.05);g.lineTo(r*.2,r*.4);g.lineTo(-r*.05,r);g.stroke()}
+  if(kind==='hair'){g.strokeStyle=INK;g.lineWidth=r*.05;g.beginPath();g.moveTo(r*.55,-r*.83);g.lineTo(r*.42,-r*.5);g.lineTo(r*.62,-r*.3);g.lineTo(r*.5,-r*.02);g.stroke()}
+  if(kind==='bite'){g.fillStyle='#ffd23f';g.strokeStyle=INK;g.lineWidth=r*.09;for(const a of[-.25,.12]){g.beginPath();g.arc(Math.cos(a-.5)*r*1.05,Math.sin(a-.5)*r*1.05,r*.22,0,7);g.fill()}g.beginPath();g.arc(Math.cos(-.56)*r*1.05,Math.sin(-.56)*r*1.05,r*.3,1.2,3.9);g.stroke()}}
+function item(it){const u=it.u,e=u*u*(3-2*u)*.35+u*.65,cx=it.x0*.5+MX*.5,cy=120,a=1-e,px=a*a*it.x0+2*a*e*cx+e*e*MX,py=a*a*-50+2*a*e*cy+e*e*(MY-6),sc=.5+.62*e;
+  const ang=(1-u)*it.spin*Math.PI,sx=Math.abs(Math.cos(ang))*.92+.08;x.save();x.translate(px,py);x.rotate((1-u)*.5*(it.x0<MX?-1:1));x.scale(sx,1);face(x,it.kind,38*sc,S.t);x.restore()}
+function gulp(g,gx,gy,r,o={}){const k=r/100,sq=o.sq||0;g.save();g.translate(gx,gy);g.scale((1+sq*.1)*k,(1-sq*.09)*k);const E=(a,b,c,d)=>{g.beginPath();g.ellipse(a,b,c,d,0,0,7);g.fill()},emo=o.emo||'';
+  g.fillStyle=INK;E(0,6,118,100);g.fillStyle='#17613a';for(const s of[-1,1]){g.beginPath();g.moveTo(s*52,-60);g.lineTo(s*88,-124);g.lineTo(s*26,-88);g.fill()}
+  g.fillStyle=emo==='boom'?'#3b4a41':emo==='sick'?'#9bd13c':'#1f7a4a';E(0,0,112,94);g.fillStyle='rgba(255,255,255,.12)';E(-34,-44,50,26);
+  // eyes
+  const lx=(o.lx||0)*9,ly=(o.ly||0)*8;g.lineCap='round';
+  if(emo==='yum'||emo==='smug'){g.strokeStyle=INK;g.lineWidth=8;for(const s of[-1,1]){g.beginPath();if(emo==='yum')g.arc(s*40,-44,18,3.4,6.02);else{g.moveTo(s*40-20,-52+ (s>0?-6:0));g.lineTo(s*40+20,-52+(s<0?-6:0))}g.stroke()}if(emo==='smug'){g.fillStyle='#fff';for(const s of[-1,1])E(s*40,-40,22,14);g.fillStyle=INK;for(const s of[-1,1])E(s*40+6,-40,9,9)}}
+  else if(emo==='sick'||emo==='boom'){g.fillStyle='#fff';for(const s of[-1,1])E(s*40,-48,28,32);g.strokeStyle=INK;g.lineWidth=5;for(const s of[-1,1]){g.beginPath();for(let a=0;a<12;a+=.4){const rr=a*1.9;g.lineTo(s*40+Math.cos(a+o.t*9)*rr,-48+Math.sin(a+o.t*9)*rr)}g.stroke()}}
+  else if(o.blink){g.strokeStyle=INK;g.lineWidth=7;for(const s of[-1,1]){g.beginPath();g.moveTo(s*40-20,-46);g.lineTo(s*40+20,-46);g.stroke()}}
+  else{g.fillStyle='#fff';for(const s of[-1,1])E(s*40,-48,28,emo==='tooth'||emo==='alive'?38:32);g.fillStyle=INK;const pr=emo==='tooth'||emo==='alive'?7:emo==='sad'?15:13;for(const s of[-1,1])E(s*40+lx,-46+ly+(emo==='sad'?6:0),pr,pr);
+    if(emo==='sad'){g.fillStyle='#7fd0ff';E(-64,-10+((o.t*60)%30),6,9);g.strokeStyle=INK;g.lineWidth=6;for(const s of[-1,1]){g.beginPath();g.moveTo(s*66,-78);g.lineTo(s*24,-94);g.stroke()}}}
+  // mouth
+  const shutK=o.shut||0;
+  if(shutK>0){g.fillStyle=INK;g.beginPath();g.roundRect(-70,10,140,38,14);g.fill();g.fillStyle='#fff';g.beginPath();g.moveTo(-62,18);for(let i=0;i<8;i++){g.lineTo(-62+i*15.5+7.75,40);g.lineTo(-62+(i+1)*15.5,18)}g.closePath();g.fill();g.beginPath();g.moveTo(-62,40);for(let i=0;i<8;i++){g.lineTo(-62+i*15.5,40);g.lineTo(-62+i*15.5+7.75,18);g.lineTo(-62+(i+1)*15.5,40)}g.closePath();g.globalAlpha=.75;g.fill();g.globalAlpha=1}
+  else{const mo=emo==='sad'?.45:emo==='yum'?.7:1+(o.open||0)*.15,mh=44*mo;g.fillStyle='#4a0f16';E(0,30,68,mh);g.fillStyle='#e0566b';E(0,30+mh*.5,34,mh*.3);
+    if(emo==='sick'){g.fillStyle='#e0566b';g.beginPath();g.roundRect(-18,40,36,54,16);g.fill()}
+    g.fillStyle='#fff';const ty=30-mh+3;for(let i=-3;i<=3;i++){if(emo==='tooth'&&i===-1)continue;const w=Math.sqrt(Math.max(0,1-(i*17/68)**2));g.beginPath();g.moveTo(i*17-8,ty+(1-w)*mh);g.lineTo(i*17+8,ty+(1-w)*mh);g.lineTo(i*17,ty+(1-w)*mh+18);g.fill()}
+    if(emo==='alive'){g.fillStyle='#fff';for(const s of[-1,1])E(s*18,26+Math.sin(o.t*20)*3,13,15);g.fillStyle=INK;for(const s of[-1,1])E(s*18+Math.sin(o.t*8)*5,27,6,6)}}
+  if(emo==='boom'){g.fillStyle='rgba(20,20,20,.55)';E(-50,10,26,18);E(48,-4,22,16);E(6,-78,30,12)}
+  g.restore()}
+function draw(){x.setTransform(scale,0,0,scale,0,0);const sh=S.shake**2*14;x.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);
+  x.fillStyle='#ffd23f';x.fillRect(-20,-20,W+40,H+40);x.fillStyle='#f2b90f';x.fillRect(-20,H-60,W+40,90);x.fillStyle=INK;x.fillRect(-20,H-64,W+40,5);
+  // progress: 15 dots
+  if(S.mode!=='ready'){const dw=18,ox=20;for(let i=0;i<N;i++){x.beginPath();x.arc(ox+i*dw,30,7,0,7);x.fillStyle=i<S.res.length?(S.res[i]?'#1f7a4a':'#d92b2b'):'rgba(16,41,28,.16)';x.fill();if(i===S.i&&S.it){x.strokeStyle=INK;x.lineWidth=2.5;x.stroke()}}
+    x.fillStyle=INK;x.textAlign='center';x.textBaseline='alphabetic';x.font='800 14px Nunito,system-ui,sans-serif';x.fillText(Math.min(S.i+1,N)+' of '+N,ox+7*dw,60)}
+  const it=S.it,ready=S.mode==='ready',bob=ready?Math.sin(S.t*2.4)*3:0;
+  x.fillStyle='rgba(16,41,28,.18)';x.beginPath();x.ellipse(MX,H-62,GR*1.05,9,0,0,7);x.fill();
+  let lx=0,ly=0;if(it){const e=it.u,px=(1-e)*it.x0+e*MX;lx=Math.max(-1,Math.min(1,(px-MX)/110));ly=-1+e*.6}
+  gulp(x,MX,MY-22+bob,GR,{sq:S.sq,shut:S.shut,emo:S.emo,lx,ly,blink:S.blink<0,t:S.t,open:it?it.u:0});
+  if(it)item(it);
+  for(const j of S.junk){x.save();x.translate(j.x,j.y);x.rotate(j.rot);if(j.kind==='toothbit'){x.fillStyle='#fff';x.strokeStyle=INK;x.lineWidth=2;x.beginPath();x.moveTo(-8,-8);x.lineTo(8,-8);x.lineTo(0,10);x.closePath();x.fill();x.stroke()}else face(x,j.kind,j.r,S.t);x.restore()}
+  for(const p of S.parts){x.globalAlpha=1-p.t/p.life;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,7);x.fill()}x.globalAlpha=1;
+  x.textAlign='center';x.textBaseline='alphabetic';for(const p of S.pops){if(p.t<0)continue;const L=p.long?1.5:.9,a=p.t/L,k=Math.min(1,p.t*9);x.globalAlpha=1-a**3;x.fillStyle=p.col;x.font=p.small?'800 17px Nunito,system-ui,sans-serif':'400 '+((p.big?38:25)*(.6+.4*k))+'px Chango,Impact,sans-serif';
+    if(!p.small){x.strokeStyle='#fff3d6';x.lineWidth=7;x.lineJoin='round';x.strokeText(p.txt,p.x,p.y-a*26,W-24)}x.fillText(p.txt,p.x,p.y-a*26,W-24)}x.globalAlpha=1;
+  if(ready){x.fillStyle=INK;x.font='400 50px Chango,Impact,sans-serif';x.fillText('GULP',W/2,96);x.font='800 20px Nunito,system-ui,sans-serif';x.fillText('15 coins. Some are fake.',W/2,132);
+    x.save();x.translate(W/2-78,196);face(x,'real',24,S.t);x.restore();x.save();x.translate(W/2+78,196);face(x,'bomb',24,S.t);x.restore();
+    x.font='800 16px Nunito,system-ui,sans-serif';x.fillText('Real: let it in',W/2-78,246);x.fillText('Fake: tap to shut',W/2+78,246);
+    x.globalAlpha=.55+.45*Math.sin(S.t*4);x.font='800 19px Nunito,system-ui,sans-serif';x.fillText(matchMedia('(pointer:coarse)').matches?'Tap to start':'Click or press Space',W/2,292);x.globalAlpha=1;
+    if(S.best>=0){x.font='800 14px Nunito,system-ui,sans-serif';x.fillText('Your best: '+S.best+' of '+N,W/2,H-24)}}
+  else if(S.mode==='play'&&S.i<2&&it){x.fillStyle=INK;x.globalAlpha=.8;x.font='800 17px Nunito,system-ui,sans-serif';x.fillText(S.i===0?'Real coin. Do nothing.':'Fake! Tap now to shut.',W/2,H-24);x.globalAlpha=1}
+  if(S.flash>0){x.fillStyle='rgba(217,43,43,'+S.flash*.3+')';x.fillRect(-20,-20,W+40,H+40)}}
+function paintShare(){const c=$('share'),g=c.getContext('2d');g.fillStyle='#ffd23f';g.fillRect(0,0,1080,1350);g.fillStyle=INK;g.textAlign='left';g.textBaseline='alphabetic';
+  g.font='800 40px Nunito,sans-serif';g.fillText('CAN YOU SPOT THE FAKE COINS?',70,120,940);g.fillStyle='#d92b2b';g.font='400 330px Chango,Impact,sans-serif';g.fillText(S.score,60,470);const w=g.measureText(S.score).width;g.fillStyle=INK;g.font='400 110px Chango,Impact,sans-serif';g.fillText('of '+N,90+w,470);
+  for(let i=0;i<N;i++){g.fillStyle=S.res[i]?'#1f7a4a':'#d92b2b';g.beginPath();g.roundRect(70+i*63,540,52,52,12);g.fill()}
+  g.fillStyle=INK;g.font='800 60px Nunito,sans-serif';g.fillText(grade(S.score),70,700,940);
+  gulp(g,800,1010,230,{emo:S.score>=12?'yum':S.score>=9?'':'sick',t:1});g.fillStyle=INK;g.font='800 48px Nunito,sans-serif';g.fillText('Your turn:',70,1180);g.font='800 40px Nunito,sans-serif';g.fillText(SITE.replace(/^https?:\/\//,'').replace(/\/$/,''),70,1240,480)}
+let last=performance.now(),paused=false;document.addEventListener('visibilitychange',()=>{paused=document.hidden;last=performance.now()});
+function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;if(!paused){step(dt);draw()}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+window.gulpGame={get S(){return S},start,press,N,SHUT,face};
+})();
+</script></body></html>
