@@ -3,7 +3,11 @@
 // pixel:true keeps hard pixel edges when the picture is enlarged; set false for smooth high-resolution art.
 // A missing pose falls back to idle. room is an optional background picture (9:8 wide area behind Gatboy), null = plain wall.
 window.GAT_ART = {
-  pixel: true,
+  pixel: false,
+  height: 150,      // drawn height on the 360 x 640 play field
+  headAt: 0.58,     // centre of the part that catches cards (head and hat), as a share of the height above the feet
+  headR: 31,        // radius of that part
+  duckSquash: 0.82, // how far the duck pose is pressed down (1 = not at all)
   dir: 'art/',
   poses: {
     idle: 'idle.png',   // standing, calm
@@ -15,6 +19,6 @@ window.GAT_ART = {
     cheer: 'cheer.png', // end of the day
     talk: 'talk.png'    // saying a line
   },
-  room: null,
-  placeholder: true     // true while the stand-in art is in use
+  room: 'room.jpg',   // 360:326 area behind Gatboy; its floor starts about 1/7 from the bottom
+  placeholder: false    // the stand-in art is kept in art_standin_old
 };

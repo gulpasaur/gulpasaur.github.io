@@ -31,6 +31,9 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
 .small{font-size:12.5px;color:#6b6272;line-height:1.4;margin:8px 0 0}
 .small a{color:#b23a48}
 #all{font-size:13px;margin:8px 0 0}
+.links{font-size:13px;margin:10px 0 0;color:#6b6272}.links a{display:inline-block;margin-left:6px;padding:4px 10px;border-radius:999px;background:#2a2433;color:#f4ecd8;text-decoration:none;font-weight:700}
+.hero{float:right;width:96px;height:120px;margin:-6px -4px 4px 8px}
+.vid{font-size:14px;margin:10px 0 0;padding:9px 11px;border-radius:10px;background:#e2d5b6}.vid a{color:#b23a48;font-weight:700}
 #mute{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.08);color:#f4ecd8;font-size:12px;padding:6px 9px;border-radius:8px;font-weight:400}
 </style>
 </head>
@@ -39,6 +42,7 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
   <canvas id="c" width="360" height="640"></canvas>
   <div id="start" class="ov">
     <div class="box">
+      <img class="hero" src="art/idle.png" alt="Gatboy">
       <h2 id="s-day">Day 1</h2>
       <h1>Raise Gatboy</h1>
       <p id="s-text">Gatboy is a baby AI. He knows <span id="s-n">18</span> words and nothing about the internet. Whatever you feed him, he learns to say.</p>
@@ -48,7 +52,8 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
         <li><b>3</b>Throw a card in the basket to teach him it is not for him.</li>
       </ul>
       <button class="go" id="go">Start</button>
-      <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only.</p>
+      <p class="links">Gatboy also has short videos and a daily word: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
+      <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only and is never sent anywhere. The page adds 1 to a public visit counter (abacus.jasoncameron.dev) once a day: for the visit, for arriving from YouTube or X, and for finishing a day. Only the counter name is sent.</p>
     </div>
   </div>
   <div id="end" class="ov" hidden>
@@ -61,7 +66,9 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
       <div class="row"><button class="alt" id="save">Save picture</button><button class="alt" id="again">Ask him again</button></div>
       <div class="row"><button class="soft" id="more">Feed him more</button></div>
       <div id="all" hidden></div>
-      <p class="small">A new hand of 12 cards tomorrow (00:00 UTC). Gatboy also lives on X as <a href="https://x.com/Gulpasaur" target="_blank" rel="noopener">@Gulpasaur</a>.</p>
+      <p id="vid" class="vid" hidden></p>
+      <p class="small">A new hand of 12 cards tomorrow (00:00 UTC).</p>
+      <p class="links">More Gatboy: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
     </div>
   </div>
   <button id="mute">sound on</button>
@@ -74,8 +81,15 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
 'use strict';
 // ---------- settings ----------
 const SITE = 'https://gulpasaur.github.io/gatboy/';   // address printed on the share card and in the X post
+const X_HANDLE = 'Gulpasaur';                         // X account without @ (change here only)
+const YT_HANDLE = 'gatboymemes';                      // YouTube channel without @ (change here only)
+const X_URL = 'https://x.com/' + X_HANDLE, YT_URL = 'https://www.youtube.com/@' + YT_HANDLE;
 const PROD_API = '';                                  // shared tally server. Empty = off (the page works fully without it).
 const PER_DAY = 12;
+// Visit counter: a free public counter, no sign-up, no key. It gets a counter name and nothing else (no id, no text, no save data).
+// Counted once per browser per day. Names: visit, visit-<date>, from-yt, from-yt-<date>, from-x, from-x-<date>, done, done-<date>.
+// Read a number: https://abacus.jasoncameron.dev/get/<COUNT_NS>/<name>   If the counter is down the page plays the same.
+const COUNT_URL = 'https://abacus.jasoncameron.dev', COUNT_NS = 'gatboy-a1';
 const FL = {chaos: {c: '#e5484d', noun: 'Gremlin', adj: 'Feral'}, cozy: {c: '#d9952b', noun: 'Blanket', adj: 'Soft'}, salty: {c: '#2f7fc4', noun: 'Critic', adj: 'Salty'}, brainy: {c: '#7457c9', noun: 'Scholar', adj: 'Nerdy'}, hype: {c: '#249a62', noun: 'Hypeman', adj: 'Loud'}};
 const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search), Br = window.GatBrain, ART = window.GAT_ART, CARDS = window.GAT_CARDS;
 const TODAY = /^\d{4}-\d\d-\d\d$/.test(qs.get('day') || '') ? qs.get('day') : new Date().toISOString().slice(0, 10);
@@ -85,6 +99,10 @@ const R = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Mat
 // ---------- saved Gatboy ----------
 let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!S || !S.w) S = {born: TODAY, days: [], meals: 0, w: {}, sents: [], eaten: {}, mute: false};
+const FROM = {yt: 'yt', youtube: 'yt', x: 'x'}[(new URLSearchParams(location.search).get('from') || '').toLowerCase()] || '';
+const countNs = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:' ? (/^[a-z0-9-]{3,40}$/.test(new URLSearchParams(location.search).get('ns') || '') ? new URLSearchParams(location.search).get('ns') : '') : COUNT_NS;   // local pages count only into ?ns=<test name>
+function count(name) { if (!countNs) return; const d = new Date().toISOString().slice(0, 10), k = 'gatcnt:' + countNs + ':' + name; try { if (localStorage.getItem(k) === d) return; localStorage.setItem(k, d); } catch (e) { return; } for (const key of [name, name + '-' + d]) fetch(COUNT_URL + '/hit/' + countNs + '/' + key, {mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true}).catch(() => {}); }
+count('visit'); if (FROM) count('from-' + FROM);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 let B = Br.build(S.sents);
 const dayNo = () => S.days.length + (S.days.includes(TODAY) ? 0 : 1);
@@ -124,7 +142,7 @@ if (ART.room) { roomImg = new Image(); roomImg.src = ART.dir + ART.room; }
 const pic = k => (IMG[k] && IMG[k].complete && IMG[k].naturalWidth) ? IMG[k] : (IMG.idle && IMG.idle.complete && IMG.idle.naturalWidth ? IMG.idle : null);
 
 // ---------- world (360 x 640 units) ----------
-const W = 360, H = 640, TOP = 46, FLOOR = 330, DESK = 372, SL = {x: 180, y: 548}, GRAV = 900, CR = 19, GH = 120;
+const W = 360, H = 640, TOP = 46, FLOOR = 330, DESK = 372, SL = {x: 180, y: 548}, GRAV = 900, CR = 19, GH = ART.height || 120;
 const cv = $('c'), cx = cv.getContext('2d'); let SC = 1;
 function fit() { const s = Math.min(innerWidth / W, innerHeight / H), d = Math.min(devicePixelRatio || 1, 3); cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px'; cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d); SC = s * d; $('wrap').style.width = Math.floor(W * s) + 'px'; }
 addEventListener('resize', fit); fit();
@@ -132,13 +150,13 @@ addEventListener('resize', fit); fit();
 const G = {on: false, deck: [], i: 0, cur: null, fly: null, res: [], t: 0, wait: 0, drag: null, floats: [], fedN: 0, meal: 0, first: false};
 const gat = {x: 180, vx: 0, tw: 0, pose: 'idle', poseT: 0, squash: 1, bubble: null, bubT: 0, mood: 'meh', hop: 0};
 const basket = {x: 46, y: 150, r: 25}, lan = {on: false, px: 180, py: TOP, len: 118, a: 0, r: 15, x: 180, y: 164};
-const headY = () => FLOOR - GH * gat.squash * .64, headR = () => 34 * (.55 + .45 * gat.squash);
+const headY = () => FLOOR - GH * gat.squash * (ART.headAt || .64), headR = () => (ART.headR || 34) * (.55 + .45 * gat.squash);
 
 function startDay() {
   G.meal = S.days.includes(TODAY) ? (S.mealsToday && S.mealsToday.d === TODAY ? S.mealsToday.n : 1) : 0;
   G.deck = makeDeck(G.meal); G.i = 0; G.res = []; G.fedN = 0; G.fly = null; G.on = true; G.first = S.meals === 0; G.wait = .3; G.cur = null; G.newWords = 0;
   const r = rng(TODAY + 'room' + G.meal); basket.x = r() < .5 ? 46 : W - 46; basket.y = 128 + r() * 40; lan.len = 100 + r() * 40; lan.phase = r() * 6;
-  gat.x = 180; gat.bubble = null; say(R(['me hungry.', 'what is this.', 'you teach me.']), 2.2);
+  gat.x = basket.x < 180 ? 220 : 140; gat.wx = gat.x; gat.bubble = null; say(R(['me hungry.', 'what is this.', 'you teach me.']), 2.2);
 }
 function load() { G.cur = G.deck[G.i]; G.cur.p = pred(G.cur); gat.mood = moodOf(G.cur.p); lan.on = !(G.first && G.i < 3); }
 function say(t, sec) { gat.bubble = t; gat.bubT = sec || 3; }
@@ -170,10 +188,10 @@ function step(dt) {
   let duck = false, target = null, sp = 36;
   if (f && mood === 'want') { target = f.x; sp = 80 + (p - .62) * 420; }
   else if (f && mood === 'nope') { const dx = gat.x - f.x; target = gat.x + (dx >= 0 ? 90 : -90); sp = 70 + (.38 - p) * 380; if (Math.hypot(dx, headY() - f.y) < 125 && f.y < DESK) duck = true; }
-  else { gat.tw -= dt; if (gat.tw <= 0) { gat.tw = 1.2 + Math.random() * 2.4; gat.wx = 70 + Math.random() * 220; } target = gat.wx; }
+  else { gat.tw -= dt; if (gat.tw <= 0) { gat.tw = 1.2 + Math.random() * 2.4; const lo = basket.x < 180 ? 150 : 62, hi = basket.x < 180 ? W - 62 : 210; gat.wx = lo + Math.random() * (hi - lo); } target = gat.wx; }
   if (target != null && Math.abs(target - gat.x) > 3) gat.x += Math.sign(target - gat.x) * Math.min(sp * dt, Math.abs(target - gat.x));
   gat.x = clamp(gat.x, 62, W - 62);
-  gat.squash += ((duck ? .6 : 1) - gat.squash) * Math.min(1, dt * 14);
+  gat.squash += ((duck ? (ART.duckSquash || .6) : 1) - gat.squash) * Math.min(1, dt * 14);
   if (gat.poseT > 0) { gat.poseT -= dt; if (gat.poseT <= 0) gat.pose = 'idle'; }
   if (gat.bubT > 0) { gat.bubT -= dt; if (gat.bubT <= 0) gat.bubble = null; }
   gat.hop = Math.max(0, gat.hop - dt * 3.2);
@@ -211,7 +229,7 @@ function drawCard(c, card, x, y, rot, s) {
 }
 function drawGat(c, x, footY, hgt, pose, sq, flip) {
   const im = pic(pose); if (!im) { c.fillStyle = '#2a2433'; c.fillRect(x - 20, footY - hgt * sq, 40, hgt * sq); return; }
-  const w = hgt * im.naturalWidth / im.naturalHeight; c.save(); c.imageSmoothingEnabled = !ART.pixel; c.translate(x, footY); c.scale((flip ? -1 : 1) * (1 + (1 - sq) * .35), sq); c.drawImage(im, -w / 2, -hgt, w, hgt); c.restore();
+  const w = hgt * im.naturalWidth / im.naturalHeight; c.save(); c.imageSmoothingEnabled = !ART.pixel; c.imageSmoothingQuality = 'high'; c.translate(x, footY); c.scale((flip ? -1 : 1) * (1 + (1 - sq) * .35), sq); c.drawImage(im, -w / 2, -hgt, w, hgt); c.restore();
 }
 function draw() {
   const c = cx; c.setTransform(SC, 0, 0, SC, 0, 0); c.clearRect(0, 0, W, H);
@@ -228,17 +246,17 @@ function draw() {
   // lantern
   if (lan.on) { c.strokeStyle = '#5a4a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lan.px, lan.py); c.lineTo(lan.x, lan.y - lan.r); c.stroke(); const lg = c.createRadialGradient(lan.x, lan.y, 2, lan.x, lan.y, lan.r); lg.addColorStop(0, '#fff3c2'); lg.addColorStop(1, '#f0a53a'); c.fillStyle = lg; c.beginPath(); c.arc(lan.x, lan.y, lan.r, 0, 7); c.fill(); c.strokeStyle = '#8a4b1c'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#8a4b1c'; c.fillRect(lan.x - 7, lan.y - lan.r - 2, 14, 4); c.fillRect(lan.x - 7, lan.y + lan.r - 2, 14, 4); }
   // basket
-  c.strokeStyle = '#5a4a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(basket.x - 16, TOP); c.lineTo(basket.x - 22, basket.y - 6); c.moveTo(basket.x + 16, TOP); c.lineTo(basket.x + 22, basket.y - 6); c.stroke();
-  c.fillStyle = '#9a6a3a'; c.beginPath(); c.moveTo(basket.x - 27, basket.y - 8); c.lineTo(basket.x + 27, basket.y - 8); c.lineTo(basket.x + 19, basket.y + 22); c.lineTo(basket.x - 19, basket.y + 22); c.closePath(); c.fill(); c.strokeStyle = '#6d4522'; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = '#2e2118'; c.lineWidth = 2; c.beginPath(); c.moveTo(basket.x - 16, TOP); c.lineTo(basket.x - 22, basket.y - 6); c.moveTo(basket.x + 16, TOP); c.lineTo(basket.x + 22, basket.y - 6); c.stroke();
+  c.fillStyle = '#ecd08f'; c.beginPath(); c.moveTo(basket.x - 27, basket.y - 8); c.lineTo(basket.x + 27, basket.y - 8); c.lineTo(basket.x + 19, basket.y + 22); c.lineTo(basket.x - 19, basket.y + 22); c.closePath(); c.fill(); c.strokeStyle = '#2e2118'; c.lineWidth = 2.5; c.stroke(); c.fillStyle = '#e5484d'; c.fillRect(basket.x - 28, basket.y - 11, 56, 5);
   c.strokeStyle = 'rgba(60,35,15,.45)'; c.lineWidth = 1; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(basket.x + k * 9, basket.y - 8); c.lineTo(basket.x + k * 7, basket.y + 22); c.stroke(); }
-  c.fillStyle = '#6b6272'; c.font = 'bold 9px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText('NOT FOR HIM', clamp(basket.x, 40, W - 40), basket.y + 34);
+  c.font = 'bold 9px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillStyle = 'rgba(244,236,216,.92)'; rr(c, clamp(basket.x, 40, W - 40) - 36, basket.y + 27, 72, 15, 7); c.fill(); c.fillStyle = '#4a3f52'; c.fillText('NOT FOR HIM', clamp(basket.x, 40, W - 40), basket.y + 35);
   // Gatboy
   c.fillStyle = 'rgba(60,35,15,.25)'; c.beginPath(); c.ellipse(gat.x, FLOOR + 3, 38, 7, 0, 0, 7); c.fill();
   const hopY = Math.sin(gat.hop * Math.PI) * 14; let pose = gat.pose;
-  if (pose === 'idle') { if (gat.squash < .9) pose = 'duck'; else if (gat.bubble) pose = 'talk'; else if (G.fly && gat.mood === 'want') pose = 'want'; else if ((G.fly || G.cur) && gat.mood === 'nope') pose = 'nope'; }
+  if (pose === 'idle') { if (gat.squash < 1 - (1 - (ART.duckSquash || .6)) * .3) pose = 'duck'; else if (gat.bubble) pose = 'talk'; else if (G.fly && gat.mood === 'want') pose = 'want'; else if ((G.fly || G.cur) && gat.mood === 'nope') pose = 'nope'; }
   drawGat(c, gat.x, FLOOR + 2 - hopY, GH, pose, gat.squash, false);
   if ((G.cur || G.fly) && gat.mood !== 'meh' && !gat.bubble) { const t = gat.mood === 'want' ? 'WANT' : 'NOPE'; c.font = 'bold 11px "Trebuchet MS","Segoe UI",sans-serif'; const w = c.measureText(t).width + 14; c.fillStyle = gat.mood === 'want' ? '#249a62' : '#6b6272'; rr(c, gat.x - w / 2, headY() - 78, w, 18, 9); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(t, gat.x, headY() - 68.5); }
-  if (gat.bubble) { c.font = '13px "Trebuchet MS","Segoe UI",sans-serif'; const ls = wrap(c, gat.bubble, 190), w = Math.max(...ls.map(l => c.measureText(l).width)) + 20, h = ls.length * 16 + 14, x = clamp(gat.x - w / 2, 6, W - w - 6), y = Math.max(TOP + 4, headY() - 66 - h); c.fillStyle = '#fff'; c.strokeStyle = '#2a2433'; c.lineWidth = 2; rr(c, x, y, w, h, 10); c.fill(); c.stroke(); c.beginPath(); c.moveTo(gat.x - 6, y + h - 1); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h - 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(gat.x - 6, y + h); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h); c.stroke(); c.fillStyle = '#2a2433'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 15 + i * 16)); }
+  if (gat.bubble) { c.font = '13px "Trebuchet MS","Segoe UI",sans-serif'; const ls = wrap(c, gat.bubble, 190), w = Math.max(...ls.map(l => c.measureText(l).width)) + 20, h = ls.length * 16 + 14, x = clamp(gat.x - w / 2, basket.x < 180 ? 84 : 6, basket.x < 180 ? W - w - 6 : W - 84 - w), y = Math.max(TOP + 4, headY() - GH * (1 - (ART.headAt || .64)) - 14 - h); c.fillStyle = '#fff'; c.strokeStyle = '#2a2433'; c.lineWidth = 2; rr(c, x, y, w, h, 10); c.fill(); c.stroke(); c.beginPath(); c.moveTo(gat.x - 6, y + h - 1); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h - 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(gat.x - 6, y + h); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h); c.stroke(); c.fillStyle = '#2a2433'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 15 + i * 16)); }
   // desk
   c.fillStyle = '#241f2b'; c.fillRect(0, DESK, W, H - DESK); c.fillStyle = '#322b3b'; c.fillRect(0, DESK, W, 4);
   const pl = pull(), cxp = SL.x - (pl ? pl.dx * .55 : 0), cyp = SL.y - (pl ? pl.dy * .55 : 0);
@@ -248,7 +266,7 @@ function draw() {
     drawCard(c, G.cur, cxp, cyp, 0, 1.12);
     c.fillStyle = 'rgba(244,236,216,.6)'; c.font = '12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText(G.cur.f.join(' + '), SL.x, SL.y + 44);
   }
-  for (let k = 1; k <= 2; k++) { const n = G.deck[G.i + k - (G.cur ? 0 : (G.fly ? 1 : 0))]; if (n && G.on) { c.globalAlpha = .55 - k * .15; drawCard(c, n, W - 62, H - 62 + k * 22, 0, .72); c.globalAlpha = 1; } }
+  for (let k = 1; k <= 2; k++) { const n = G.deck[G.i + k - (G.cur || G.fly ? 0 : 1)]; if (n && G.on) { c.globalAlpha = .55 - k * .15; drawCard(c, n, W - 62, H - 62 + k * 22, 0, .72); c.globalAlpha = 1; } }
   if (G.fly) drawCard(c, G.fly.card, G.fly.x, G.fly.y, G.fly.rot, 1);
   // hints for the very first cards
   if (G.on && G.first && G.cur && !G.drag) { c.fillStyle = '#f4ecd8'; c.font = 'bold 14px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; const m = G.i === 0 ? 'Pull back and let go' : G.i === 1 ? 'Do not want him to learn it? Aim at the basket' : G.i === 3 ? 'The lantern is in the way. Use the walls' : ''; if (m) { c.fillText(m, 180, 430); if (G.i === 0) { const a = (G.t * 1.2) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(SL.x + a * 26, SL.y + 20 + a * 60, 9, 0, 7); c.fill(); c.globalAlpha = 1; } } }
@@ -273,20 +291,22 @@ function endDay() {
   const fav = fed.length ? fed.slice().sort((a, b) => pred(b) - pred(a))[0] : null;
   E = {fav, fedWords: fed.filter((c, i) => fed.indexOf(c) === i), fed: fed.length, day: S.days.length, title: title(), words: B.n, lvl: Br.LEVELS[Br.level(B.n)].name, line: ''};
   $('e-day').textContent = 'Day ' + E.day + ' done'; $('e-title').textContent = E.title;
-  gat.pose = 'cheer'; gat.poseT = 4; sfx.end(); ask(); $('end').hidden = false; tally();
+  gat.pose = 'cheer'; gat.poseT = 4; sfx.end(); count('done'); ask(); $('end').hidden = false; tally();
 }
 function ask() {
   E.line = E.fav ? Br.say(B, Br.toks(E.fav.word)) : 'me hungry. no card today.';
   $('e-text').textContent = E.fav ? 'He caught ' + E.fed + ' of ' + PER_DAY + ' cards and now knows ' + E.words + ' words. Above is how he explains his favourite one today.' : 'He caught nothing today, so he learned nothing. Feed him more.';
   drawShare();
-  const text = E.fav ? 'Day ' + E.day + ' of raising my Gatboy (' + E.title + ', ' + E.words + ' words). I taught him "' + E.fav.word + '" and he said: "' + E.line + '" @Gulpasaur' : 'Day ' + E.day + ' of raising my Gatboy. He caught nothing. @Gulpasaur';
-  $('px').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
+  const v = E.fedWords.find(c => c.yt), ve = $('vid'); ve.hidden = !v; if (v) { ve.textContent = 'Gatboy made a short video about "' + v.word + '". '; const a = document.createElement('a'); a.href = v.yt; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Watch it'; ve.appendChild(a); }
+  const text = E.fav ? 'Day ' + E.day + ' of raising my Gatboy (' + E.title + ', ' + E.words + ' words). I taught him "' + E.fav.word + '" and he said: "' + E.line + '" @' + X_HANDLE : 'Day ' + E.day + ' of raising my Gatboy. He caught nothing. @' + X_HANDLE;
+  $('px').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE + '?from=x');
 }
 function drawShare() {
   const c = $('card').getContext('2d'), w = 1200, h = 675; c.setTransform(1, 0, 0, 1, 0, 0);
   const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ead9b4'); g.addColorStop(1, '#f4e7c8'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   c.fillStyle = '#e3cfa2'; for (let x = 60; x < w; x += 190) c.fillRect(x, 0, 6, 540);
   c.fillStyle = '#8a5a34'; c.fillRect(0, 528, w, 12); c.fillStyle = '#c98d48'; c.fillRect(0, 540, w, 135);
+  if (roomImg && roomImg.complete && roomImg.naturalWidth) { const rh = w * roomImg.naturalHeight / roomImg.naturalWidth; c.drawImage(roomImg, 0, h - rh + 40, w, rh); c.fillStyle = 'rgba(244,236,216,.8)'; c.fillRect(410, 0, w - 410, h); }
   c.fillStyle = 'rgba(60,35,15,.25)'; c.beginPath(); c.ellipse(225, 590, 130, 20, 0, 0, 7); c.fill();
   drawGat(c, 225, 588, 400, E.fav ? 'cheer' : 'sad', 1, false);
   c.fillStyle = '#b23a48'; c.font = 'bold 30px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('DAY ' + E.day + '  ·  ' + E.lvl.toUpperCase() + '  ·  ' + E.words + ' WORDS', 440, 78);
@@ -298,7 +318,7 @@ function drawShare() {
   if (E.fav) { c.font = 'bold 26px "Trebuchet MS","Segoe UI",sans-serif'; const tw = c.measureText(E.fav.word).width + 34; c.fillStyle = FL[E.fav.f[0]].c; rr(c, 470, by + 22, tw, 44, 12); c.fill(); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(E.fav.word, 487, by + 45); c.fillStyle = '#6b6272'; c.font = '24px "Trebuchet MS","Segoe UI",sans-serif'; c.fillText('his favourite today', 470 + tw + 16, by + 45); }
   c.fillStyle = '#2a2433'; c.font = fs + 'px "Trebuchet MS","Segoe UI",sans-serif'; c.textBaseline = 'alphabetic'; ls.forEach((l, i) => c.fillText(l, 472, by + 84 + (i + 1) * (fs + 12) - 8));
   if (E.fedWords.length) { c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = 'bold 22px "Trebuchet MS","Segoe UI",sans-serif'; let x = 440, y = by + bh + 44; c.fillStyle = '#6b6272'; c.fillText('fed today:', x, y); x += c.measureText('fed today:').width + 14; for (const cd of E.fedWords) { const tw = c.measureText(cd.word).width + 24; if (x + tw > 1150) { x = 440; y += 46; if (y > 560) break; } c.fillStyle = FL[cd.f[0]].c; rr(c, x, y - 18, tw, 36, 10); c.fill(); c.fillStyle = '#fff'; c.fillText(cd.word, x + 12, y + 1); x += tw + 10; } c.textBaseline = 'alphabetic'; }
-  c.fillStyle = '#2a2433'; c.font = 'bold 28px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'right'; c.fillText('Raise yours: ' + SITE.replace('https://', '').replace(/\/$/, ''), 1160, 622); c.fillStyle = '#b23a48'; c.fillText('@Gulpasaur', 1160, 656);
+  c.fillStyle = '#2a2433'; c.font = 'bold 28px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'right'; c.fillText('Raise yours: ' + SITE.replace('https://', '').replace(/\/$/, ''), 1160, 622); c.fillStyle = '#b23a48'; c.fillText('X @' + X_HANDLE + '   YouTube @' + YT_HANDLE, 1160, 656);
 }
 $('again').onclick = ask;
 $('save').onclick = () => { const a = document.createElement('a'); a.download = 'gatboy_day' + E.day + '.png'; a.href = $('card').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); };
@@ -312,6 +332,7 @@ async function tally() {
   const top = rows.slice(0, 3).map(x => { const cd = CARDS.find(c => c.id === x[0].slice(TODAY.length + 1)); return cd ? cd.word + ' (' + x[1] + ')' : null; }).filter(Boolean);
   if (top.length) { $('all').textContent = 'Favourites of every Gatboy today: ' + top.join(', '); $('all').hidden = false; }
 }
+document.querySelectorAll('.l-yt').forEach(a => a.href = YT_URL); document.querySelectorAll('.l-x').forEach(a => { a.href = X_URL; a.textContent = 'X @' + X_HANDLE; });
 showStart();
 // for tests and for the curious
 window.gat = {S: () => S, G, gatboy: gat, basket, lan, throwCard, say: w => Br.say(B, Br.toks(w)), brain: () => B, title, pred, headY, SL, E: () => E};
