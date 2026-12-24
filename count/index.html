@@ -1,0 +1,144 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Gulp: how many coins was that?</title>
+<meta name="description" content="Gulp swallows a burst of coins. You say how many. Five rounds, scored to two decimals. It is harder than it sounds.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#0f1f17;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas#g{display:block;touch-action:none}
+#mute{position:absolute;top:10px;right:10px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,243,214,.12);font:800 16px Nunito,sans-serif;color:#fff3d6;cursor:pointer;padding:0}
+#share{display:none}
+#acts{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:none;gap:8px;justify-content:center;padding:0 16px}
+#acts.on{display:flex}#acts>*{flex:1;max-width:160px;height:50px;border-radius:999px;border:0;font:800 16px Nunito,system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#again{background:#ffd23f;color:#10291c}#px,#save{background:rgba(255,243,214,.14);color:#fff3d6}
+</style></head><body>
+<div id="wrap"><canvas id="g" aria-label="Gulp game. Watch the coins, then drag to set how many there were."></canvas>
+<button id="mute" type="button" aria-label="Sound on or off">♪</button>
+<div id="acts"><a id="px" target="_blank" rel="noopener">Post on X</a><button id="save" type="button">Save picture</button><button id="again" type="button">Again</button></div>
+<canvas id="share" width="1080" height="1350"></canvas></div>
+<script>
+'use strict';
+(()=>{
+const W=360,H=640,R=4,cv=document.getElementById('g'),x=cv.getContext('2d'),$=i=>document.getElementById(i);
+const BG='#0f1f17',CREAM='#fff3d6',YEL='#ffd23f',GOLD='#f5a800',GRN='#2a9d5f',RED='#ff5a4f',DIM='rgba(255,243,214,.45)';
+const SITE=location.origin+location.pathname.replace(/index\.html$/,'');
+let scale=1;function fit(){const dpr=Math.min(devicePixelRatio||1,2.5),s=Math.min(innerWidth/W,innerHeight/H);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*s*dpr);cv.height=Math.round(H*s*dpr);scale=s*dpr}
+fit();addEventListener('resize',fit);
+// ---------- sound ----------
+const VOL=1.5;let AC=null,muted=localStorage.gulpMute==='1';$('mute').style.opacity=muted?.4:1;
+function tone(f,d,type='sine',v=.18,slide=0,at=0){if(muted||!AC)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);g.gain.setValueAtTime(v*VOL,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+function wake(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch{}}if(AC&&AC.state==='suspended')AC.resume()}
+$('mute').onclick=e=>{e.stopPropagation();muted=!muted;localStorage.gulpMute=muted?'1':'0';$('mute').style.opacity=muted?.4:1;wake();tone(660,.08)};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
+// ---------- rounds: more coins, less time, then things that do not count ----------
+const PLAN=[{lo:10,hi:18,dur:2.4,junk:0},{lo:26,hi:44,dur:2.8,junk:0},{lo:42,hi:70,dur:3.0,junk:.28},{lo:74,hi:120,dur:3.2,junk:.22}];
+const MAXG=160;
+const pts=(g,n)=>{const e=Math.abs(g-n)/n;return Math.round(2500*Math.pow(1-Math.min(1,e/.4),1.6))/100};
+const LINE1=[[0,'Were you even looking?'],[5,'Gulp counted better, and Gulp cannot count.'],[10,'Somewhere in the neighbourhood.'],[15,'Not bad. Not good either.'],[19,'Close. Annoyingly close.'],[22.5,'That is a sharp eye.'],[24.9,'Dead on. Suspicious.']];
+const LINE5=[[0,'Gulp is embarrassed for you.'],[24,'You blinked. A lot.'],[44,'Average eyes. Gulp has seen worse.'],[60,'Decent. You could count a small crowd.'],[74,'Sharp. Coins fear you.'],[86,'Scary good. Are you a cash machine?'],[96,'Inhuman. Gulp bows.']];
+const pick=(L,s)=>L.filter(l=>s>=l[0]).pop()[1];
+// ---------- state ----------
+const MX=W/2,MY=250,GR=88;let S;
+function fresh(){S={mode:'ready',t:0,r:-1,rounds:[],fly:[],n:0,eaten:0,guess:0,gShow:0,ph:0,pt:0,chomp:0,belly:0,drag:null,parts:[],reveal:0,countUp:0,blink:2,gy:MY,gr:GR,best:localStorage.gulpCount4===undefined?-1:+localStorage.gulpCount4,total:0,newBest:false,stack:[]}}
+fresh();
+function startRound(){S.r++;if(S.r>=R){finish();return}const P=PLAN[S.r],n=P.lo+Math.floor(Math.random()*(P.hi-P.lo+1)),junk=Math.round(n*P.junk);S.n=n;S.eaten=0;S.fly=[];S.belly=0;S.guess=0;S.gShow=0;S.reveal=0;S.countUp=0;S.stack=[];
+  // coins arrive in clumps so rhythm cannot be counted
+  const clumps=3+Math.floor(Math.random()*3),cs=[];for(let i=0;i<clumps;i++)cs.push(.1+Math.random()*.8);
+  const mk=(real)=>{const c=cs[Math.random()*clumps|0],at=Math.max(0,Math.min(1,c+(Math.random()-.5)*.3))*P.dur,a=Math.random()*Math.PI*2,side=Math.random()<.5?-1:1;return{real,at,T:.42+Math.random()*.2,x0:MX+side*(120+Math.random()*90),y0:-20+Math.random()*190,cx:MX+side*(20+Math.random()*90),cy:20+Math.random()*90,rot:a,u:0,done:false}};
+  for(let i=0;i<n;i++)S.fly.push(mk(true));for(let i=0;i<junk;i++)S.fly.push(mk(false));S.fly.sort((a,b)=>a.at-b.at);S.mode='intro';S.pt=0}
+function finish(){S.mode='final';S.pt=0;S.total=Math.round(S.rounds.reduce((a,r)=>a+r.score,0)*100)/100;S.newBest=S.total>S.best;if(S.newBest){S.best=S.total;localStorage.gulpCount4=S.total}
+  [0,1,2,3].forEach(k=>tone([392,494,587,784][k],.22,'triangle',.16,0,k*.11));paintShare();
+  const bar=S.rounds.map(r=>r.score>=22?'🟩':r.score>=15?'🟨':r.score>=7.5?'🟧':'🟥').join('');
+  $('px').href='https://x.com/intent/post?text='+encodeURIComponent('How many coins did Gulp eat? I scored '+S.total.toFixed(2)+'/100\n'+bar+'\n'+pick(LINE5,S.total))+'&url='+encodeURIComponent(SITE);setTimeout(()=>{if(S.mode==='final')$('acts').classList.add('on')},900)}
+function lock(){if(S.mode!=='guess'||S.guess<1)return;const score=pts(S.guess,S.n);S.rounds.push({n:S.n,g:S.guess,score});S.mode='reveal';S.pt=0;S.countUp=0;tone(300,.1,'square',.1);buzz(12);
+  const cols=Math.ceil(Math.sqrt(S.n*1.6));S.stack=[];for(let i=0;i<S.n;i++)S.stack.push({c:i%cols,r:Math.floor(i/cols),cols})}
+function begin(){const b=S.best;fresh();S.best=b;$('acts').classList.remove('on');wake();tone(440,.08,'triangle');tone(660,.1,'triangle',.16,0,.09);startRound()}
+// ---------- input ----------
+const pos=e=>{const b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width*W,y:(e.clientY-b.top)/b.height*H}};
+const BTN={x:60,y:H-92,w:240,h:58},inBtn=p=>p.x>BTN.x&&p.x<BTN.x+BTN.w&&p.y>BTN.y&&p.y<BTN.y+BTN.h;
+function setGuess(v){v=Math.max(0,Math.min(MAXG,Math.round(v)));if(v!==S.guess){S.guess=v;tone(900+v*4,.018,'square',.035);if(v%5===0)buzz(4)}}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();wake();const p=pos(e);
+  if(S.mode==='ready'){begin();return}
+  if(S.mode==='guess'){if(inBtn(p)){lock();return}S.drag={x:p.x,g:S.guess,moved:false};try{cv.setPointerCapture(e.pointerId)}catch{}return}
+  if(S.mode==='reveal'&&S.pt>2.2){startRound();return}});
+cv.addEventListener('pointermove',e=>{if(S.mode==='guess'&&S.drag){const p=pos(e),dx=p.x-S.drag.x;if(Math.abs(dx)>2)S.drag.moved=true;setGuess(S.drag.g+Math.sign(dx)*(Math.abs(dx)/3.4+Math.pow(Math.abs(dx)/36,2)))}});
+const up=e=>{if(S.mode==='guess'&&S.drag&&!S.drag.moved){const p=pos(e);if(p.y>390&&p.y<500)setGuess(S.guess+(p.x>W/2?1:-1))}S.drag=null};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',()=>{S.drag=null});
+cv.addEventListener('wheel',e=>{if(S.mode==='guess'){e.preventDefault();setGuess(S.guess+(e.deltaY<0?1:-1))}},{passive:false});
+addEventListener('keydown',e=>{const k=e.key;if(S.mode==='guess'){if(k==='ArrowRight'||k==='ArrowUp'){e.preventDefault();setGuess(S.guess+(e.shiftKey?10:1))}else if(k==='ArrowLeft'||k==='ArrowDown'){e.preventDefault();setGuess(S.guess-(e.shiftKey?10:1))}else if(k==='Enter'||k===' '){e.preventDefault();lock()}else if(/^\d$/.test(k)){S.typed=(performance.now()-(S.typedAt||0)<1200?S.typed||'':'')+k;S.typedAt=performance.now();setGuess(+S.typed)}}
+  else if(k===' '||k==='Enter'){e.preventDefault();wake();if(S.mode==='ready')begin();else if(S.mode==='reveal'&&S.pt>2.2)startRound();else if(S.mode==='final'&&S.pt>1.5)begin()}});
+$('again').onclick=()=>begin();
+$('save').onclick=()=>$('share').toBlob(async b=>{const f=new File([b],'gulp-'+S.total.toFixed(2)+'.png',{type:'image/png'});try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch{}const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+// ---------- update ----------
+const bez=(a,b,c,u)=>(1-u)*(1-u)*a+2*(1-u)*u*b+u*u*c;
+function step(dt){S.t+=dt;S.pt+=dt;S.blink-=dt;if(S.blink<-.12)S.blink=1.5+Math.random()*3;S.chomp=Math.max(0,S.chomp-dt*9);S.gShow+=(S.guess-S.gShow)*Math.min(1,dt*18);{const up=S.mode==='guess'||S.mode==='reveal';S.gy+=((up?128:MY)-S.gy)*Math.min(1,dt*10);S.gr+=((up?52:GR)-S.gr)*Math.min(1,dt*10)}
+  for(const p of S.parts){p.t+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=500*dt}S.parts=S.parts.filter(p=>p.t<p.life);
+  if(S.mode==='intro'&&S.pt>.95){S.mode='watch';S.pt=0}
+  if(S.mode==='watch'){let live=false;for(const c of S.fly){if(c.done)continue;live=true;if(S.pt<c.at)continue;c.u=(S.pt-c.at)/c.T;if(c.u>=1){c.done=true;S.chomp=1;
+        if(c.real){S.eaten++;S.belly=Math.min(1,S.belly+1/S.n);tone(520+Math.random()*420,.035,'triangle',.07)}else{tone(140,.05,'square',.06);for(let i=0;i<3;i++)S.parts.push({x:MX,y:MY+20,vx:(Math.random()-.5)*160,vy:-120-Math.random()*80,t:0,life:.4,col:RED,s:3})}}}
+    if(!live&&S.pt>.3){S.mode='guess';S.pt=0;tone(660,.09,'sine',.12);tone(880,.12,'sine',.12,0,.08)}}
+  if(S.mode==='reveal'){const k=Math.min(1,S.pt/1.35),e=1-Math.pow(1-k,2.6),was=Math.floor(S.countUp);S.countUp=S.n*e;if(Math.floor(S.countUp)>was&&(S.n-was<8||was%Math.max(1,Math.floor(S.n/16))===0))tone(420+S.countUp/S.n*620,.035,'triangle',.08);
+    if(S.pt-dt<1.5&&S.pt>=1.5){const sc=S.rounds[S.r].score;if(sc>=22){[660,880,1320].forEach((f,i)=>tone(f,.16,'triangle',.16,0,i*.07));buzz([10,30,10])}else if(sc>=15){tone(587,.14,'triangle',.15);tone(740,.16,'triangle',.15,0,.09)}else if(sc>=7.5)tone(392,.2,'triangle',.15);else{tone(220,.3,'sawtooth',.12,.6);buzz(60)}}}}
+// ---------- draw ----------
+const rr=(g,X,Y,w,h,r)=>{g.beginPath();g.roundRect(X,Y,w,h,r)};
+function coin(g,r,real=true){g.fillStyle='#0a1510';g.beginPath();g.arc(0,r*.1,r*1.06,0,7);g.fill();g.fillStyle=real?GOLD:RED;g.beginPath();g.arc(0,0,r,0,7);g.fill();g.fillStyle=real?'#ffd879':'#ff9a92';g.beginPath();g.arc(-r*.25,-r*.3,r*.35,0,7);g.fill();
+  if(!real){g.strokeStyle='#5a0d08';g.lineWidth=r*.28;g.lineCap='round';g.beginPath();g.moveTo(-r*.4,-r*.4);g.lineTo(r*.4,r*.4);g.moveTo(r*.4,-r*.4);g.lineTo(-r*.4,r*.4);g.stroke()}}
+function gulp(g,gx,gy,r,o={}){const k=r/100;g.save();g.translate(gx,gy);g.scale(k*(1+(o.fat||0)*.16),k*(1+(o.fat||0)*.05));const E=(a,b,c,d)=>{g.beginPath();g.ellipse(a,b,c,d,0,0,7);g.fill()},INK='#0a1510';
+  g.fillStyle='#17613a';for(const s of[-1,1]){g.beginPath();g.moveTo(s*52,-60);g.lineTo(s*88,-124);g.lineTo(s*26,-88);g.fill()}
+  g.fillStyle=GRN;E(0,0,112,94);g.fillStyle='rgba(255,255,255,.13)';E(-34,-44,50,26);
+  if(o.blink||o.happy){g.strokeStyle=INK;g.lineWidth=8;g.lineCap='round';for(const s of[-1,1]){g.beginPath();if(o.happy)g.arc(s*40,-42,18,3.4,6.02);else{g.moveTo(s*40-20,-46);g.lineTo(s*40+20,-46)}g.stroke()}}
+  else{g.fillStyle='#fff';for(const s of[-1,1])E(s*40,-48,28,32);g.fillStyle=INK;for(const s of[-1,1])E(s*40+(o.lx||0)*9,-46+(o.ly||0)*8,13,13)}
+  const mo=o.mouth===undefined?.5:o.mouth,mh=10+38*mo;g.fillStyle='#4a0f16';E(0,30,64,mh);if(mo>.4){g.fillStyle='#e0566b';E(0,30+mh*.5,32,mh*.3)}
+  g.fillStyle='#fff';const ty=30-mh+2;for(let i=-3;i<=3;i++){const w=Math.sqrt(Math.max(0,1-(i*17/64)**2));g.beginPath();g.moveTo(i*17-8,ty+(1-w)*mh);g.lineTo(i*17+8,ty+(1-w)*mh);g.lineTo(i*17,ty+(1-w)*mh+8+mo*10);g.fill()}g.restore()}
+function pile(n,cx,top,w,h,real=true,a=1){if(n<1)return;const cols=Math.max(3,Math.ceil(Math.sqrt(n*w/h))),rowsN=Math.ceil(n/cols),cs=Math.min(w/cols,h/rowsN,16);x.globalAlpha=a;for(let i=0;i<n;i++){const c=i%cols,r=Math.floor(i/cols);x.save();x.translate(cx-(cols-1)*cs/2+c*cs,top+h-cs/2-r*cs);coin(x,cs*.43,real);x.restore()}x.globalAlpha=1}
+const T=(txt,X,Y,font,col,al='center',mw)=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.fillText(txt,X,Y,mw)};
+function draw(){x.setTransform(scale,0,0,scale,0,0);x.fillStyle=BG;x.fillRect(0,0,W,H);x.textBaseline='alphabetic';
+  const g0=x.createRadialGradient(MX,MY,20,MX,MY,300);g0.addColorStop(0,'rgba(42,157,95,.22)');g0.addColorStop(1,'rgba(42,157,95,0)');x.fillStyle=g0;x.fillRect(0,0,W,H);
+  const m=S.mode;
+  // round pips
+  if(m!=='ready'&&m!=='final'){for(let i=0;i<R;i++){rr(x,20+i*30,22,24,6,3);x.fillStyle=i<S.rounds.length?YEL:i===S.r?CREAM:'rgba(255,243,214,.18)';x.fill()}
+    T((S.rounds.reduce((a,r)=>a+r.score,0)).toFixed(2),20,58,'400 20px Chango,Impact,sans-serif',CREAM,'left');T('/ 100',20+x.measureText((S.rounds.reduce((a,r)=>a+r.score,0)).toFixed(2)).width+6,58,'800 13px Nunito,sans-serif',DIM,'left')}
+  if(m==='ready'){T('GULP',MX,96,'400 54px Chango,Impact,sans-serif',YEL);T('How many coins was that?',MX,130,'800 20px Nunito,sans-serif',CREAM);
+    gulp(x,MX,MY+40+Math.sin(S.t*2.4)*3,GR,{mouth:.8,blink:S.blink<0});
+    T('Gulp swallows a burst of coins.',MX,430,'700 17px Nunito,sans-serif',CREAM);T('You say how many. Four rounds.',MX,454,'700 17px Nunito,sans-serif',CREAM);T('Scored to two decimals. No mercy.',MX,478,'700 17px Nunito,sans-serif',DIM);
+    x.globalAlpha=.6+.4*Math.sin(S.t*4);rr(x,BTN.x,BTN.y,BTN.w,BTN.h,29);x.fillStyle=YEL;x.fill();x.globalAlpha=1;T(matchMedia('(pointer:coarse)').matches?'Tap to start':'Click or press Space',MX,BTN.y+37,'800 19px Nunito,sans-serif','#10291c');
+    if(S.best>=0)T('Your best: '+S.best.toFixed(2)+' / 100',MX,H-14,'800 13px Nunito,sans-serif',DIM);return}
+  if(m==='final'){drawFinal();return}
+  // Gulp
+  const lead=S.fly.find(c=>!c.done&&c.u>0),sc=m==='reveal'&&S.pt>1.5?S.rounds[S.r].score:-1;
+  gulp(x,MX,S.gy,S.gr,{mouth:m==='watch'?.55+.45*(1-S.chomp):m==='intro'?.9:m==='guess'?.25:.5,fat:S.belly,blink:S.blink<0&&m!=='watch',happy:sc>=19,lx:lead?Math.max(-1,Math.min(1,(bez(lead.x0,lead.cx,MX,lead.u)-MX)/90)):0,ly:lead?-.8:0});
+  if(m==='intro'){const P=PLAN[S.r];T('Round '+(S.r+1),MX,110,'400 30px Chango,Impact,sans-serif',CREAM);T(P.junk?'Red ones do not count.':S.r===0?'Count the coins.':'More this time.',MX,400,'800 19px Nunito,sans-serif',P.junk?RED:YEL);if(P.junk){x.save();x.translate(MX,440);coin(x,13,false);x.restore()}}
+  if(m==='watch'){for(const c of S.fly){if(c.done||c.u<=0)continue;const u=c.u,px=bez(c.x0,c.cx,MX,u),py=bez(c.y0,c.cy,MY+22,u);x.save();x.translate(px,py);x.scale(Math.abs(Math.cos(c.rot+u*9))*.7+.3,1);coin(x,10*(1-u*.35),c.real);x.restore()}}
+  for(const p of S.parts){x.globalAlpha=1-p.t/p.life;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,7);x.fill()}x.globalAlpha=1;
+  if(m==='guess'){T('How many coins went in?',MX,214,'800 17px Nunito,sans-serif',DIM);pile(S.guess,MX,226,300,140);
+    // dial: a tape that slides under a fixed needle
+    const cy=440,g=S.gShow;x.save();rr(x,16,cy-44,W-32,96,22);x.fillStyle='rgba(255,243,214,.07)';x.fill();x.clip();
+    for(let v=Math.floor(g)-22;v<=g+22;v++){if(v<0||v>MAXG)continue;const px=MX+(v-g)*14,a=1-Math.min(1,Math.abs(v-g)/20);x.globalAlpha=a*.8;x.fillStyle=CREAM;const big=v%10===0,mid=v%5===0;x.fillRect(px-1,cy+52-(big?20:mid?13:7),2,big?20:mid?13:7);if(big){x.font='800 12px Nunito,sans-serif';x.textAlign='center';x.fillText(v,px,cy+26)}}x.globalAlpha=1;x.restore();
+    x.fillStyle=YEL;x.beginPath();x.moveTo(MX-7,cy-44);x.lineTo(MX+7,cy-44);x.lineTo(MX,cy-34);x.fill();
+    T(S.guess,MX,cy+8,'400 56px Chango,Impact,sans-serif',S.guess?YEL:'rgba(255,210,63,.35)');
+    if(S.guess===0&&S.pt>.3){x.globalAlpha=.5+.5*Math.sin(S.t*5);T(matchMedia('(pointer:coarse)').matches?'← drag anywhere →':'drag, scroll, or type',MX,300,'800 16px Nunito,sans-serif',CREAM);x.globalAlpha=1}
+    rr(x,BTN.x,BTN.y,BTN.w,BTN.h,29);x.fillStyle=S.guess?YEL:'rgba(255,210,63,.25)';x.fill();T('Lock it in',MX,BTN.y+37,'800 20px Nunito,sans-serif','#10291c')}
+  if(m==='reveal'){const r=S.rounds[S.r],shown=Math.floor(S.countUp),d=r.g-r.n,done=S.pt>1.5;
+    // your pile and the real pile, side by side
+    pile(r.g,MX+88,214,156,170,true,.55);pile(shown,MX-88,214,156,170);x.fillStyle='rgba(255,243,214,.15)';x.fillRect(MX-.5,214,1,214);
+    T(shown,MX-88,428,'400 40px Chango,Impact,sans-serif',CREAM);T('really',MX-88,448,'800 13px Nunito,sans-serif',DIM);T(r.g,MX+88,428,'400 40px Chango,Impact,sans-serif',YEL);T('you said',MX+88,448,'800 13px Nunito,sans-serif',DIM);
+    if(done){const k=Math.min(1,(S.pt-1.5)*5),col=r.score>=19?'#7be0a4':r.score>=10?YEL:RED;x.save();x.translate(MX,514);x.scale(.7+.3*k+(k<1?.15*Math.sin(k*3.14):0),.7+.3*k);T(r.score.toFixed(2),0,0,'400 52px Chango,Impact,sans-serif',col);x.restore();T('of 25',MX,534,'800 13px Nunito,sans-serif',DIM);
+      T(d===0?'Exactly right.':Math.abs(d)+(d>0?' too many':' too few')+'  ·  '+(Math.abs(d)/r.n*100).toFixed(1)+'% off',MX,562,'800 15px Nunito,sans-serif',CREAM);T(pick(LINE1,r.score),MX,586,'700 15px Nunito,sans-serif',DIM,'center',W-30);
+      if(S.pt>2.2){x.globalAlpha=.5+.5*Math.sin(S.t*5);T(S.r<R-1?'tap for round '+(S.r+2):'tap for your score',MX,H-16,'800 14px Nunito,sans-serif',CREAM);x.globalAlpha=1}}}}
+function rows(g,X,Y,w,rh,fs,k=1){S.rounds.forEach((r,i)=>{const y=Y+i*rh,col=r.score>=19?'#7be0a4':r.score>=10?YEL:RED,mx=Math.max(r.n,r.g,1),bw=w*.3;
+  g.fillStyle='rgba(255,243,214,.08)';rr(g,X,y,w,rh-8*k,12*k);g.fill();g.textAlign='left';g.font='800 '+fs*.8+'px Nunito,sans-serif';g.fillStyle=DIM;g.fillText(i+1,X+12*k,y+rh*.5+2*k);
+  g.fillStyle='rgba(255,243,214,.5)';rr(g,X+34*k,y+rh*.22,bw*r.n/mx,rh*.2,3*k);g.fill();g.fillStyle=col;rr(g,X+34*k,y+rh*.5,bw*r.g/mx,rh*.2,3*k);g.fill();
+  g.font='800 '+fs*.66+'px Nunito,sans-serif';g.fillStyle='rgba(255,243,214,.6)';g.fillText('real '+r.n,X+34*k+bw+10*k,y+rh*.36);g.fillStyle=col;g.fillText('you '+r.g,X+34*k+bw+10*k,y+rh*.66);g.textAlign='right';g.font='400 '+fs+'px Chango,Impact,sans-serif';g.fillStyle=col;g.fillText(r.score.toFixed(2),X+w-12*k,y+rh*.5+5*k)})}
+function drawFinal(){const k=Math.min(1,S.pt/.9),e=1-Math.pow(1-k,3);T('YOU SCORED',MX,70,'800 14px Nunito,sans-serif',DIM);T((S.total*e).toFixed(2),MX,132,'400 64px Chango,Impact,sans-serif',YEL);T('out of 100',MX,156,'800 15px Nunito,sans-serif',DIM);
+  T(pick(LINE5,S.total),MX,192,'800 17px Nunito,sans-serif',CREAM,'center',W-28);rows(x,18,220,W-36,56,19);
+  gulp(x,MX,492,34,{happy:S.total>=74,mouth:S.total>=44?.8:.2,blink:S.blink<0});T(S.newBest?'Your best so far':'Your best: '+S.best.toFixed(2),MX,H-84,'800 13px Nunito,sans-serif',DIM)}
+function paintShare(){const c=$('share'),g=c.getContext('2d'),o=x;g.fillStyle=BG;g.fillRect(0,0,1080,1350);g.textBaseline='alphabetic';g.textAlign='left';
+  g.font='800 38px Nunito,sans-serif';g.fillStyle=DIM;g.fillText('HOW MANY COINS DID GULP EAT?',70,110,940);g.font='400 230px Chango,Impact,sans-serif';g.fillStyle=YEL;g.fillText(S.total.toFixed(2),60,360,940);const w=Math.min(940,g.measureText(S.total.toFixed(2)).width);g.font='800 54px Nunito,sans-serif';g.fillStyle=DIM;g.fillText('/ 100',Math.min(80+w,860),360);
+  g.font='800 50px Nunito,sans-serif';g.fillStyle=CREAM;g.fillText(pick(LINE5,S.total),70,450,940);rows(g,70,520,940,140,50,2.6);
+  gulp(g,930,1215,95,{happy:S.total>=74,mouth:.8});g.textAlign='left';g.font='800 44px Nunito,sans-serif';g.fillStyle=CREAM;g.fillText('Beat it:',70,1210);g.font='800 38px Nunito,sans-serif';g.fillStyle=YEL;g.fillText(SITE.replace(/^https?:\/\//,'').replace(/\/$/,''),70,1266,700)}
+let last=performance.now(),paused=false;document.addEventListener('visibilitychange',()=>{paused=document.hidden;last=performance.now()});
+function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;if(!paused){step(dt);draw()}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+window.gulpGame={get S(){return S},begin,lock,setGuess,startRound,pts,PLAN};
+})();
+</script></body></html>
