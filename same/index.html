@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Same One: two countries, nine pictures, no talking</title>
+<meta name="description" content="Nine pictures and another country. Pick the one they would pick. No talking. Five rounds.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e0f1a;--ink:#f6f1e7;--dim:rgba(246,241,231,.5);--card:#1b1d2e;--you:#4cc9f0;--them:#ff7a59;--gold:#ffd166;--miss:#ef476f}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque',system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;max-width:460px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.scr{display:none;flex-direction:column;align-items:center;width:100%;height:100%}.scr.on{display:flex}
+h1{font-size:54px;line-height:.9;margin:8vh 0 0;font-weight:800;letter-spacing:-2px;text-align:center}h1 b{color:var(--gold)}
+.sub{font-size:19px;line-height:1.3;text-align:center;margin:18px 6px 0;font-weight:600}.dim{color:var(--dim)}
+.btn{border:0;border-radius:999px;background:var(--gold);color:#1a1300;font:800 20px 'Bricolage Grotesque',sans-serif;padding:18px 34px;cursor:pointer;width:100%;max-width:320px}.btn.ghost{background:rgba(246,241,231,.1);color:var(--ink);font-size:16px;padding:14px 20px}
+.btn:active{transform:scale(.97)}
+.flag{display:inline-flex;align-items:center;justify-content:center;font-size:1em;line-height:1}.cc{display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:.5em;letter-spacing:.5px;background:var(--ink);color:#111;border-radius:.22em;padding:.28em .4em;vertical-align:middle}
+#me{margin-top:26px;display:flex;align-items:center;gap:10px;background:var(--card);border-radius:999px;padding:10px 18px;font-weight:600;font-size:16px;cursor:pointer}#me .flag{font-size:30px}
+#pick{display:none;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:14px;width:100%}#pick.on{display:grid}#pick button{font-size:28px;background:var(--card);border:0;border-radius:12px;padding:8px 0;color:var(--ink);cursor:pointer}
+.proto{font-size:14px;color:rgba(246,241,231,.72);text-align:center;margin-top:10px;line-height:1.35;font-weight:600}
+/* matching */
+#s-find .big{font-size:110px;margin-top:20vh;height:130px;display:flex;align-items:center}#s-find .who{font-size:30px;font-weight:800;margin-top:10px;text-align:center}
+.pulse{animation:pulse .7s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.12);opacity:.6}}
+.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
+/* round */
+.top{display:flex;align-items:center;justify-content:space-between;width:100%;font-weight:800}.vs{display:flex;align-items:center;gap:8px;font-size:30px}.vs i{font-style:normal;font-size:15px;color:var(--dim)}#kind{font-size:12px;font-weight:800;border-radius:999px;padding:4px 9px;background:rgba(255,122,89,.2);color:var(--them)}#kind.real{background:rgba(76,201,240,.18);color:var(--you)}
+.pips{display:flex;gap:6px}.pips span{width:26px;height:26px;border-radius:8px;background:rgba(246,241,231,.1);display:flex;align-items:center;justify-content:center;font-size:14px}.pips .hit{background:var(--gold);color:#1a1300}.pips .no{background:rgba(239,71,111,.35)}.pips .now{outline:2px solid var(--ink)}
+#cat{font-size:34px;font-weight:800;margin-top:7vh;letter-spacing:-1px;text-align:center}#say{font-size:16px;font-weight:600;margin-top:4px;min-height:42px;text-align:center;display:flex;align-items:center;gap:6px}
+#bar{width:100%;height:6px;border-radius:3px;background:rgba(246,241,231,.1);margin-top:6px;overflow:hidden}#bar i{display:block;height:100%;background:var(--ink);width:100%;transform-origin:left}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;margin-top:14px;perspective:900px}
+.tile{position:relative;aspect-ratio:1;border:0;border-radius:22px;background:var(--card);font-size:min(15vw,64px);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .18s,opacity .3s,background .3s;color:var(--ink);padding:0}
+.tile:active{transform:scale(.93)}.tile.mine{box-shadow:0 0 0 4px var(--you) inset;background:#17304a}.tile.fade{opacity:.16;transform:scale(.92)}
+.tile.theirs{box-shadow:0 0 0 4px var(--them) inset;background:#4a2217;animation:flip .5s cubic-bezier(.3,1.4,.5,1)}.tile.same{box-shadow:0 0 0 5px var(--gold) inset,0 0 40px rgba(255,209,102,.55);background:#4a3a10;animation:win .7s cubic-bezier(.2,1.7,.4,1)}
+@keyframes flip{0%{transform:rotateY(90deg) scale(.8)}100%{transform:rotateY(0) scale(1.04)}}@keyframes win{0%{transform:scale(.7) rotate(-6deg)}60%{transform:scale(1.18) rotate(3deg)}100%{transform:scale(1.08)}}
+.tag{position:absolute;top:-9px;font-size:20px;background:var(--bg);border-radius:999px;padding:2px 6px;display:flex;align-items:center}.tag.y{left:-6px}.tag.t{right:-6px}
+.lockdim #grid .tile:not(.mine){opacity:.45}.beat{animation:beat .42s ease-out}@keyframes beat{0%{transform:scale(1.035)}100%{transform:scale(1)}}
+#verdict{font-size:40px;font-weight:800;height:56px;margin-top:14px;letter-spacing:-1px;text-align:center}#verdict.hit{color:var(--gold)}#verdict.no{color:var(--miss);font-size:24px;padding-top:10px}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-9px)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+#flash{position:fixed;inset:0;background:var(--gold);opacity:0;pointer-events:none;transition:opacity .5s}
+#conf{position:fixed;inset:0;pointer-events:none}
+/* result */
+#s-end{overflow-y:auto;overflow-x:hidden}#card{width:100%;max-width:340px;border-radius:26px;margin-top:6px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.row{display:flex;gap:8px;width:100%;max-width:340px;margin-top:12px}.row>*{flex:1;text-align:center;text-decoration:none}
+#board{width:100%;max-width:340px;margin-top:16px;font-size:15px}#board h3{font-size:13px;color:var(--dim);margin:0 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:1px}#board div{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid rgba(246,241,231,.08);font-weight:600}#board .flag{font-size:22px}
+</style></head><body>
+<div id="app">
+ <section class="scr on" id="s-home"><h1>SAME<br><b>ONE</b></h1>
+  <p class="sub">Nine pictures. Another country.</p><p class="sub" style="margin-top:8px">Pick the one they would pick. <b style="color:var(--gold)">No talking.</b></p>
+  <div id="me"><span class="flag" id="myflag"></span><span>You play for <b id="myname"></b> · change</span></div><div id="pick"></div>
+  <div style="flex:1"></div><button class="btn" id="go">Spin the globe</button><p class="proto" id="protoNote">The other side is a real earlier player from another country when there is one. If not, a marked stand-in that picks at random. We keep only country and picks.</p></section>
+ <section class="scr" id="s-find"><div class="big" id="fbig">🌍</div><div class="who" id="fwho"></div><p class="sub dim" id="fsub"></p></section>
+ <section class="scr" id="s-round"><div class="top"><div class="vs"><span class="flag" id="f1"></span><i>×</i><span class="flag" id="f2"></span><span id="kind"></span></div><div class="pips" id="pips"></div></div>
+  <div id="cat"></div><div id="say"></div><div id="bar"><i></i></div><div id="grid"></div><div id="verdict"></div></section>
+ <section class="scr" id="s-end"><canvas id="card" width="1080" height="1350"></canvas>
+  <div class="row"><button class="btn ghost" id="save">Save picture</button><a class="btn ghost" id="px" target="_blank" rel="noopener">Post on X</a></div>
+  <div class="row"><button class="btn" id="again" style="max-width:none">Next country</button></div><div id="board"></div></section>
+</div><div id="flash"></div><canvas id="conf"></canvas>
+<script>
+'use strict';
+(()=>{
+const $=i=>document.getElementById(i),SITE=location.origin+location.pathname.replace(/index\.html$/,'');
+const C={KR:'South Korea',JP:'Japan',US:'USA',BR:'Brazil',IN:'India',GB:'UK',FR:'France',DE:'Germany',IT:'Italy',MX:'Mexico',TR:'Türkiye',ID:'Indonesia',NG:'Nigeria',AU:'Australia',ES:'Spain',CN:'China',AR:'Argentina',PH:'Philippines',VN:'Vietnam',EG:'Egypt'};
+const flagOf=cc=>String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0)));
+// phones draw flag emoji; Windows does not, so fall back to a two-letter badge there
+const canFlag=(()=>{try{const c=document.createElement('canvas');c.width=c.height=24;const g=c.getContext('2d');g.font='18px sans-serif';g.fillText(flagOf('FR'),0,18);const d=g.getImageData(0,0,24,24).data;for(let i=0;i<d.length;i+=4)if(d[i+3]>40&&(Math.abs(d[i]-d[i+1])>30||Math.abs(d[i+1]-d[i+2])>30))return true}catch{}return false})();
+const flag=cc=>canFlag?flagOf(cc):'<span class="cc">'+cc+'</span>';
+// ---------- the nine-picture sets: each has one "world" favourite and several home favourites, so knowing the other flag matters ----------
+const SETS=[
+ {name:'Sport',e:['⚽','🏀','🏏','🎾','🏈','⚾','🏓','🥊','🏸']},
+ {name:'Breakfast',e:['🥐','🍳','🍚','🥞','🥣','🍞','☕','🌮','🍜']},
+ {name:'Drink',e:['☕','🍵','🍺','🍷','🧉','🍹','🥛','🥤','🍶']},
+ {name:'Animal',e:['🐶','🐱','🦁','🐘','🐼','🐯','🦅','🦘','🐮']},
+ {name:'Fruit',e:['🍎','🍌','🍊','🍓','🍉','🥭','🍇','🍍','🥥']},
+ {name:'Getting around',e:['🚗','🚲','🚆','🛵','✈️','🚌','🚇','⛵','🛺']},
+ {name:'Party music',e:['🎸','🎹','🥁','🎻','🎺','🎧','🎷','🪕','🎤']},
+ {name:'Colour',e:['🔴','🔵','🟢','🟡','🟣','🟠','⚫','⚪','🟤']}];
+// ---------- shared records: one number per finished game, kept on a signup-free counter service ----------
+// a record = country + six sets + six picks (five played against someone, one left unanswered for the next player). No name, no id.
+const CC=Object.keys(C),qs=new URLSearchParams(location.search),API='https://abacus.jasoncameron.dev',NS=qs.get('ns')||'sameone-a1',SAVE=!qs.has('nosave');
+const enc=(cc,sets,picks)=>{let a=CC.indexOf(cc);for(const x of sets)a=a*8+x;for(const x of picks)a=a*10+(x<0?9:x);return a};
+const dec=v=>{if(!Number.isSafeInteger(v)||v<0)return null;const picks=[],sets=[];for(let i=0;i<6;i++){picks.unshift(v%10);v=Math.floor(v/10)}for(let i=0;i<6;i++){sets.unshift(v%8);v=Math.floor(v/8)}if(v>=CC.length||new Set(sets).size!==6)return null;return{cc:CC[v],sets,picks:picks.map(x=>x===9?-1:x)}};
+const api=async(path,method='GET')=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),3500);try{const r=await fetch(API+path,{method,signal:c.signal});if(!r.ok)return null;return(await r.json()).value}catch{return null}finally{clearTimeout(t)}};
+// an earlier real player from another country, or null
+async function findReal(){const n=await api('/get/'+NS+'/all-n');if(!n)return null;const tried=new Set();for(let k=0;k<4&&tried.size<n;k++){let i;do i=1+Math.floor(Math.random()*n);while(tried.has(i));tried.add(i);const r=dec(await api('/get/'+NS+'/all-'+i));if(r&&r.cc!==me)return r}return null}
+async function saveMine(){if(!SAVE)return false;const n=await api('/hit/'+NS+'/all-n');if(!n)return false;const v=await api('/create/'+NS+'/all-'+n+'?initializer='+enc(me,[...G.sets.map(r=>SETS.indexOf(r.set)),G.bonus],[...G.res.map(r=>r.pick),G.bonusPick]),'POST');return v!==null}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+// ---------- sound ----------
+let AC=null;function wake(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch{}}if(AC&&AC.state==='suspended')AC.resume()}
+function tone(f,d,type='sine',v=.2,slide=0,at=0){if(!AC)return;const t=AC.currentTime+at,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,f*slide),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d+.02)}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
+// ---------- who am I ----------
+const guess=()=>{const m=(navigator.language||'').match(/-([A-Z]{2})$/);if(m&&C[m[1]])return m[1];const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';return({'Asia/Seoul':'KR','Asia/Tokyo':'JP','America/Sao_Paulo':'BR','Asia/Kolkata':'IN','Europe/London':'GB','Europe/Paris':'FR','Europe/Berlin':'DE'})[tz]||'US'};
+let me=localStorage.sameOneMe&&C[localStorage.sameOneMe]?localStorage.sameOneMe:guess();
+function showMe(){$('myflag').innerHTML=flag(me);$('myname').textContent=C[me]}showMe();
+$('pick').innerHTML=Object.keys(C).map(c=>'<button data-c="'+c+'" aria-label="'+C[c]+'">'+flag(c)+'</button>').join('');
+$('me').onclick=()=>$('pick').classList.toggle('on');$('pick').onclick=e=>{const b=e.target.closest('button');if(!b)return;me=b.dataset.c;localStorage.sameOneMe=me;showMe();$('pick').classList.remove('on')};
+const scr=id=>{for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id)};
+// ---------- one game ----------
+const ROUNDS=5,SECS=8;let G=null,timer=0,tEnd=0;
+let busy=false;async function start(){if(busy)return;busy=true;wake();
+  scr('s-find');$('fbig').textContent='🌍';$('fbig').className='big pulse';$('fwho').textContent='Spinning the globe…';$('fsub').textContent='';
+  [0,.25,.5,.75].forEach(t=>tone(440,.06,'sine',.08,0,t));
+  // the other side's five picks exist before you play, so nothing reacts to your choice: a real earlier player if there is one, else a marked stand-in that picks at random
+  const[real]=await Promise.all([findReal(),new Promise(r=>setTimeout(r,1100))]);const mk=(si,their)=>({name:SETS[si].name,order:shuffle(SETS[si].e.map((_,i)=>i)),set:SETS[si],their});
+  if(real){const ks=shuffle([0,1,2,3,4,5]).slice(0,5);G={real:true,them:real.cc,sets:ks.map(k=>mk(real.sets[k],real.picks[k])),r:0,res:[],locked:false}}
+  else{const others=CC.filter(c=>c!==me);G={real:false,them:others[Math.random()*others.length|0],sets:shuffle(SETS.map((_,i)=>i)).slice(0,ROUNDS).map(si=>mk(si,Math.random()*9|0)),r:0,res:[],locked:false}}
+  {const used=G.sets.map(r=>SETS.indexOf(r.set)),free=SETS.map((_,i)=>i).filter(i=>!used.includes(i));G.bonus=free[Math.random()*free.length|0];G.bonusPick=-1;G.inBonus=false}
+  $('fbig').innerHTML=flag(G.them);$('fbig').className='big pop';$('fwho').textContent=C[G.them];$('fsub').innerHTML=G.real?'A real player from '+C[G.them]+' who played earlier. Their five picks are sealed.':'No earlier player from another country yet, so this is a stand-in that picks at random. Not a person.';tone(523,.12,'triangle',.2);tone(784,.2,'triangle',.2,0,.1);buzz(20);
+  setTimeout(()=>{busy=false;round()},G.real?1900:2600)}
+function pips(){$('pips').innerHTML=Array.from({length:ROUNDS},(_,i)=>{const v=G.res[i];return'<span class="'+(v?(v.hit?'hit':'no'):i===G.r?'now':'')+'">'+(v?(v.hit?'✓':'·'):'')+'</span>'}).join('')}
+function round(){scr('s-round');const R=G.inBonus?{name:SETS[G.bonus].name,set:SETS[G.bonus],order:shuffle([0,1,2,3,4,5,6,7,8])}:G.sets[G.r];G.cur=R;G.locked=false;$('f1').innerHTML=flag(me);$('f2').innerHTML=flag(G.them);$('kind').textContent=G.real?'real player':'stand-in';$('kind').className=G.real?'real':'';pips();$('cat').textContent=R.name;$('say').innerHTML=G.inBonus?'Nobody has answered this one yet. Leave your pick for the next stranger.':'Which one will '+flag(G.them)+' pick too?';$('verdict').textContent='';$('verdict').className='';$('s-round').classList.remove('lockdim');
+  $('grid').innerHTML=R.order.map(i=>'<button class="tile" data-i="'+i+'">'+R.set.e[i]+'</button>').join('');
+  const bar=$('bar').firstElementChild;bar.style.transition='none';bar.style.transform='scaleX(1)';bar.style.background='';void bar.offsetWidth;bar.style.transition='transform '+SECS+'s linear';bar.style.transform='scaleX(0)';
+  tEnd=performance.now()+SECS*1000;clearInterval(timer);let last=9;timer=setInterval(()=>{const left=Math.ceil((tEnd-performance.now())/1000);if(left<=3&&left!==last&&left>0){last=left;tone(880,.05,'square',.07);bar.style.background='var(--miss)'}if(performance.now()>=tEnd)lock(-1)},100)}
+$('grid').onclick=e=>{const b=e.target.closest('.tile');if(b&&!G.locked)lock(+b.dataset.i)};
+function lock(i){if(G.locked)return;G.locked=true;clearInterval(timer);const R=G.cur,bar=$('bar').firstElementChild;bar.style.transition='none';bar.style.transform='scaleX('+Math.max(0,(tEnd-performance.now())/SECS/1000)+')';
+  const tiles=[...$('grid').children],mine=tiles.find(t=>+t.dataset.i===i);if(mine){mine.classList.add('mine');mine.insertAdjacentHTML('beforeend','<span class="tag y">'+flag(me)+'</span>')}tone(660,.06,'triangle',.2);buzz(15);
+  if(G.inBonus){G.bonusPick=i;$('say').innerHTML=i<0?'Too slow. Nothing left behind.':'Sealed. Someone in another country will try to match it.';tone(880,.15,'triangle',.18,0,.08);setTimeout(end,1300);return}
+  $('s-round').classList.add('lockdim');$('say').innerHTML=i<0?'Too slow. No pick.':'Locked. Opening '+flag(G.them)+'’s sealed pick…';
+  // three heartbeats, then both picks show at the same instant
+  [0,1,2].forEach(k=>setTimeout(()=>{tone(70,.16,'sine',.5,.6);tone(58,.2,'sine',.4,.6,.13);buzz(18);$('grid').classList.remove('beat');void $('grid').offsetWidth;$('grid').classList.add('beat')},350+k*520));
+  setTimeout(()=>reveal(i),350+3*520)}
+function reveal(i){const R=G.sets[G.r],hit=i>=0&&i===R.their,tiles=[...$('grid').children],theirs=tiles.find(t=>+t.dataset.i===R.their)||document.createElement('i'),te=R.their<0?'–':R.set.e[R.their];$('s-round').classList.remove('lockdim');
+  for(const t of tiles)if(+t.dataset.i!==i&&t!==theirs)t.classList.add('fade');theirs.insertAdjacentHTML('beforeend','<span class="tag t">'+flag(G.them)+'</span>');
+  G.res.push({name:R.name,pick:i,mine:i<0?'–':R.set.e[i],their:te,hit});const streak=(()=>{let n=0;for(let k=G.res.length-1;k>=0&&G.res[k].hit;k--)n++;return n})();
+  if(hit){theirs.classList.remove('mine');theirs.classList.add('same');$('verdict').className='hit pop';$('verdict').textContent=streak>1?'SAME ONE ×'+streak+'!':'SAME ONE!';[523,659,784,1046].forEach((f,k)=>tone(f*Math.pow(2,(streak-1)/12),.22,'triangle',.22,0,k*.06));buzz([20,40,20,40,40]);$('flash').style.transition='none';$('flash').style.opacity=.5;void $('flash').offsetWidth;$('flash').style.transition='opacity .6s';$('flash').style.opacity=0;confetti()}
+  else{theirs.classList.add('theirs');$('verdict').className='no';$('verdict').innerHTML=R.their<0?flag(G.them)+' ran out of time':flag(G.them)+' went for '+te;tone(150,.3,'sawtooth',.2,.5);buzz(60);$('grid').classList.add('shake');setTimeout(()=>$('grid').classList.remove('shake'),400)}
+  $('say').innerHTML=hit?'Agreed without a word.':i<0?'':'You: '+R.set.e[i]+' &nbsp;·&nbsp; '+flag(G.them)+': '+te;pips();
+  setTimeout(()=>{G.r++;if(G.r>=ROUNDS)G.inBonus=true;round()},hit?1700:2000)}
+// ---------- confetti ----------
+const cf=$('conf'),cg=cf.getContext('2d');let bits=[];function confetti(){cf.width=innerWidth;cf.height=innerHeight;for(let k=0;k<70;k++)bits.push({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*900,vy:-Math.random()*800-100,c:['#ffd166','#4cc9f0','#ff7a59','#f6f1e7'][k%4],s:4+Math.random()*6,t:0});if(bits.length<=70)requestAnimationFrame(cfStep)}
+let cl=0;function cfStep(now){const dt=Math.min(.033,(now-cl)/1000||.016);cl=now;cg.clearRect(0,0,cf.width,cf.height);for(const b of bits){b.t+=dt;b.vy+=1800*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;cg.globalAlpha=Math.max(0,1-b.t/1.3);cg.fillStyle=b.c;cg.fillRect(b.x,b.y,b.s,b.s*1.6)}bits=bits.filter(b=>b.t<1.3);if(bits.length)requestAnimationFrame(cfStep);else cg.clearRect(0,0,cf.width,cf.height)}
+// ---------- result ----------
+const LINES=['Two different planets.','One spark. That is a start.','Something is there.','You get each other.','Almost the same brain.','Same brain. Different passport.'];
+function end(){const n=G.res.filter(r=>r.hit).length;G.n=n;const key=[me,G.them].join('-'),B=JSON.parse(localStorage.sameOnePairs||'{}');B[key]=B[key]||{r:0,m:0,g:0};B[key].r+=ROUNDS;B[key].m+=n;B[key].g++;localStorage.sameOnePairs=JSON.stringify(B);
+  G.saved=null;saveMine().then(ok=>{G.saved=ok;const el=$('sealed');if(el)el.textContent=ok?'Your picks are now sealed for the next player from another country.':SAVE?'Could not save your picks this time.':''});
+  paint();scr('s-end');$('s-end').scrollTop=0;$('px').href='https://x.com/intent/post?text='+encodeURIComponent((G.real?flagOf(me)+' × '+flagOf(G.them)+': '+n+'/'+ROUNDS+' the same pick with a stranger. No talking.':flagOf(me)+' vs a random stand-in for '+flagOf(G.them)+' (not a real person): '+n+'/'+ROUNDS+'.')+'\n'+G.res.map(r=>r.hit?'🟨':'⬛').join('')+'\nTry it with another country:')+'&url='+encodeURIComponent(SITE);
+  $('board').innerHTML='<p class="proto" style="text-align:left;margin:0 0 12px;color:'+(G.real?'var(--you)':'var(--them)')+'">'+(G.real?'This was a real earlier player from '+C[G.them]+'.':'This was a random stand-in for '+C[G.them]+', not a real person.')+'</p><h3>Your countries so far (this phone only)</h3>'+Object.entries(B).sort((a,b)=>b[1].m/b[1].r-a[1].m/a[1].r).slice(0,6).map(([k,v])=>'<div><span><span class="flag">'+flag(k.split('-')[0])+'</span> × <span class="flag">'+flag(k.split('-')[1])+'</span> '+C[k.split('-')[1]]+'</span><span>'+Math.round(v.m/v.r*100)+'% same · '+v.g+(v.g===1?' game':' games')+'</span></div>').join('')+'<p class="proto" style="text-align:left" id="sealed"></p>';
+  if(n>=4){[523,659,784,1046,1318].forEach((f,k)=>tone(f,.25,'triangle',.2,0,k*.09));confetti()}else tone(392,.3,'triangle',.18)}
+function paint(){const c=$('card'),g=c.getContext('2d'),n=G.n,INK='#f6f1e7',EM='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif',F='"Bricolage Grotesque",system-ui,sans-serif';
+  const bg=g.createLinearGradient(0,0,1080,1350);bg.addColorStop(0,'#1c1640');bg.addColorStop(1,'#0e0f1a');g.fillStyle=bg;g.fillRect(0,0,1080,1350);g.textBaseline='alphabetic';
+  const T=(t,X,Y,f,col,al='center')=>{g.font=f;g.fillStyle=col;g.textAlign=al;g.fillText(t,X,Y)};
+  const fl=(cc,X,Y,s)=>{if(canFlag)T(flagOf(cc),X,Y,s+'px '+EM,INK);else{g.fillStyle=INK;g.beginPath();g.roundRect(X-s*.55,Y-s*.78,s*1.1,s*.82,s*.14);g.fill();T(cc,X,Y-s*.18,'800 '+s*.5+'px '+F,'#111')}};
+  T('SAME ONE',70,104,'800 44px '+F,'#ffd166','left');T('no talking · 5 rounds',1010,104,'600 28px '+F,'rgba(246,241,231,.5)','right');
+  fl(me,330,330,190);T('×',540,300,'600 90px '+F,'rgba(246,241,231,.5)');fl(G.them,750,330,190);
+  T(n+' / '+ROUNDS,540,560,'800 200px '+F,'#ffd166');T(G.real?'the same pick as a real stranger':'vs a random stand-in · not a real person',540,628,'600 '+(G.real?48:42)+'px '+F,G.real?INK:'#ff7a59');
+  G.res.forEach((r,i)=>{const X=70+i*192,Y=700;g.fillStyle=r.hit?'rgba(255,209,102,.16)':'rgba(246,241,231,.06)';g.beginPath();g.roundRect(X,Y,172,330,30);g.fill();if(r.hit){g.strokeStyle='#ffd166';g.lineWidth=5;g.stroke()}
+    T(r.name,X+86,Y+46,'600 23px '+F,'rgba(246,241,231,.6)');if(r.hit)T(r.their,X+86,Y+200,'120px '+EM,INK);else{T(r.mine,X+86,Y+150,'84px '+EM,INK);T(r.their,X+86,Y+262,'84px '+EM,INK);g.fillStyle='#4cc9f0';g.fillRect(X+20,Y+86,5,74);g.fillStyle='#ff7a59';g.fillRect(X+20,Y+198,5,74)}
+    T(r.hit?'same':'split',X+86,Y+310,'800 24px '+F,r.hit?'#ffd166':'rgba(246,241,231,.45)')});
+  T(G.real?LINES[n]:'Pure luck. It picks at random.',540,1130,'800 52px '+F,INK);T(G.real?C[me]+' × a stranger in '+C[G.them]:C[me]+' × stand-in for '+C[G.them],540,1196,'600 36px '+F,'rgba(246,241,231,.55)');T(SITE.replace(/^https?:\/\//,'').replace(/\/$/,''),540,1290,'800 36px '+F,'#ffd166')}
+$('go').onclick=start;$('again').onclick=start;
+$('save').onclick=()=>$('card').toBlob(async b=>{const f=new File([b],'same-one-'+me+'-'+G.them+'.png',{type:'image/png'});try{if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch{}const a=document.createElement('a');a.download=f.name;a.href=URL.createObjectURL(b);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)});
+window.sameOne={get G(){return G},get me(){return me},SETS,C,enc,dec,NS,canFlag};
+})();
+</script></body></html>
