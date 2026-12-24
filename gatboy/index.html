@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Raise Gatboy</title>
+<meta name="description" content="Gatboy is a baby AI who knows 18 words. Throw him internet words and he learns to talk.">
+<meta property="og:title" content="Raise Gatboy">
+<meta property="og:description" content="A baby AI who knows 18 words. Throw him internet words and he learns to talk.">
+<link rel="icon" href="art/idle.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#17141c;color:#f4ecd8;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+#wrap{position:relative;margin:0 auto;height:100%;display:flex;align-items:center;justify-content:center}
+canvas#c{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(23,20,28,.82);padding:14px;overflow:auto}
+.ov[hidden]{display:none}
+.box{width:100%;max-width:400px;background:#f4ecd8;color:#2a2433;border-radius:14px;padding:18px 18px 16px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.box h1{margin:0 0 4px;font-size:26px;letter-spacing:.3px}
+.box h2{margin:0;font-size:13px;font-weight:700;color:#b23a48;letter-spacing:1.5px;text-transform:uppercase}
+.box p{margin:8px 0;font-size:15px;line-height:1.45}
+.how{margin:10px 0 4px;padding:0;list-style:none;font-size:14px;line-height:1.4}
+.how li{padding:5px 0 5px 26px;position:relative}
+.how li b{position:absolute;left:0;top:5px;width:19px;height:19px;border-radius:50%;background:#2a2433;color:#f4ecd8;font-size:12px;display:flex;align-items:center;justify-content:center}
+button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:10px;padding:12px 14px;cursor:pointer;text-decoration:none;display:inline-block;text-align:center}
+.go{background:#e5484d;color:#fff;width:100%;margin-top:10px;font-size:17px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1}
+.alt{background:#2a2433;color:#f4ecd8}.soft{background:#e2d5b6;color:#2a2433}
+#card{width:100%;border-radius:10px;display:block;margin:10px 0 6px;background:#e2d5b6}
+.small{font-size:12.5px;color:#6b6272;line-height:1.4;margin:8px 0 0}
+.small a{color:#b23a48}
+#all{font-size:13px;margin:8px 0 0}
+#mute{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.08);color:#f4ecd8;font-size:12px;padding:6px 9px;border-radius:8px;font-weight:400}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c" width="360" height="640"></canvas>
+  <div id="start" class="ov">
+    <div class="box">
+      <h2 id="s-day">Day 1</h2>
+      <h1>Raise Gatboy</h1>
+      <p id="s-text">Gatboy is a baby AI. He knows <span id="s-n">18</span> words and nothing about the internet. Whatever you feed him, he learns to say.</p>
+      <ul class="how">
+        <li><b>1</b>Pull back anywhere on the lower half and let go to throw the card.</li>
+        <li><b>2</b>Hit Gatboy and he learns it. He starts to want that flavour and to dodge the rest.</li>
+        <li><b>3</b>Throw a card in the basket to teach him it is not for him.</li>
+      </ul>
+      <button class="go" id="go">Start</button>
+      <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only.</p>
+    </div>
+  </div>
+  <div id="end" class="ov" hidden>
+    <div class="box">
+      <h2 id="e-day"></h2>
+      <h1 id="e-title"></h1>
+      <canvas id="card" width="1200" height="675"></canvas>
+      <p id="e-text"></p>
+      <a class="btn go" id="px" target="_blank" rel="noopener">Post it on X</a>
+      <div class="row"><button class="alt" id="save">Save picture</button><button class="alt" id="again">Ask him again</button></div>
+      <div class="row"><button class="soft" id="more">Feed him more</button></div>
+      <div id="all" hidden></div>
+      <p class="small">A new hand of 12 cards tomorrow (00:00 UTC). Gatboy also lives on X as <a href="https://x.com/Gulpasaur" target="_blank" rel="noopener">@Gulpasaur</a>.</p>
+    </div>
+  </div>
+  <button id="mute">sound on</button>
+</div>
+<script src="art/manifest.js"></script>
+<script src="cards.js"></script>
+<script src="brain.js"></script>
+<script>
+(() => {
+'use strict';
+// ---------- settings ----------
+const SITE = 'https://gulpasaur.github.io/gatboy/';   // address printed on the share card and in the X post
+const PROD_API = '';                                  // shared tally server. Empty = off (the page works fully without it).
+const PER_DAY = 12;
+const FL = {chaos: {c: '#e5484d', noun: 'Gremlin', adj: 'Feral'}, cozy: {c: '#d9952b', noun: 'Blanket', adj: 'Soft'}, salty: {c: '#2f7fc4', noun: 'Critic', adj: 'Salty'}, brainy: {c: '#7457c9', noun: 'Scholar', adj: 'Nerdy'}, hype: {c: '#249a62', noun: 'Hypeman', adj: 'Loud'}};
+const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search), Br = window.GatBrain, ART = window.GAT_ART, CARDS = window.GAT_CARDS;
+const TODAY = /^\d{4}-\d\d-\d\d$/.test(qs.get('day') || '') ? qs.get('day') : new Date().toISOString().slice(0, 10);
+const KEY = 'gatboy1' + (qs.get('save') || ''), LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname), API = (LOCAL && qs.get('api')) || PROD_API;   // ?api= is read on a local test page only
+const R = a => a[Math.floor(Math.random() * a.length)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- saved Gatboy ----------
+let S; try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+if (!S || !S.w) S = {born: TODAY, days: [], meals: 0, w: {}, sents: [], eaten: {}, mute: false};
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+let B = Br.build(S.sents);
+const dayNo = () => S.days.length + (S.days.includes(TODAY) ? 0 : 1);
+
+// ---------- taste: a small online learner over the five flavours ----------
+const pred = c => { let z = 0; for (const f of c.f) z += S.w[f] || 0; return 1 / (1 + Math.exp(-z)); };
+// zero-sum: what he is fed goes up, the other flavours go down by the same total, so feeding everything leaves him with no taste
+function learn(c, y) { const g = .9 * (y - pred(c)), k = c.f.length; for (const f in FL) S.w[f] = (S.w[f] || 0) + (c.f.includes(f) ? g : -g * k / (5 - k)); }
+const moodOf = p => p > .62 ? 'want' : p < .38 ? 'nope' : 'meh';
+function title() {
+  const o = Object.keys(FL).sort((a, b) => (S.w[b] || 0) - (S.w[a] || 0));
+  if ((S.w[o[0]] || 0) < .2) return 'Blank Baby';
+  return ((S.w[o[1]] || 0) > .1 ? FL[o[1]].adj + ' ' : '') + FL[o[0]].noun;
+}
+
+// ---------- today's deck (same for everyone on the same day and meal number) ----------
+function rng(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } let a = h >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeDeck(meal) {
+  const r = rng(TODAY + ':' + meal), pool = CARDS.filter(c => !c.day || c.day <= TODAY).map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const forced = meal === 0 ? pool.filter(c => c.day === TODAY).slice(0, 4) : [];
+  const rest = pool.filter(c => !forced.includes(c)).sort((a, b) => (S.eaten[a.id] || 0) - (S.eaten[b.id] || 0));
+  const d = forced.concat(rest).slice(0, PER_DAY);
+  if (forced.length) { const tail = d.slice(1).map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return [d[0]].concat(tail); }
+  return d;
+}
+
+// ---------- sound ----------
+let AC; const beep = (f, t, type, vol, slide) => { if (S.mute) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'square'; o.frequency.setValueAtTime(f, AC.currentTime); if (slide) o.frequency.exponentialRampToValueAtTime(slide, AC.currentTime + t); g.gain.setValueAtTime(vol || .06, AC.currentTime); g.gain.exponentialRampToValueAtTime(.0001, AC.currentTime + t); o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + t); } catch (e) {} };
+const sfx = {throw: () => beep(300, .12, 'triangle', .08, 620), wall: () => beep(180, .05, 'square', .03), eat: () => { beep(520, .09, 'square', .06); setTimeout(() => beep(780, .14, 'square', .06), 90); }, bin: () => beep(240, .18, 'sawtooth', .04, 120), drop: () => beep(160, .25, 'triangle', .06, 70), end: () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .16, 'square', .05), i * 110))};
+$('mute').textContent = S.mute ? 'sound off' : 'sound on';
+$('mute').onclick = () => { S.mute = !S.mute; save(); $('mute').textContent = S.mute ? 'sound off' : 'sound on'; };
+
+// ---------- art ----------
+const IMG = {}; let roomImg = null;
+for (const k in ART.poses) { const im = new Image(); im.src = ART.dir + ART.poses[k]; IMG[k] = im; }
+if (ART.room) { roomImg = new Image(); roomImg.src = ART.dir + ART.room; }
+const pic = k => (IMG[k] && IMG[k].complete && IMG[k].naturalWidth) ? IMG[k] : (IMG.idle && IMG.idle.complete && IMG.idle.naturalWidth ? IMG.idle : null);
+
+// ---------- world (360 x 640 units) ----------
+const W = 360, H = 640, TOP = 46, FLOOR = 330, DESK = 372, SL = {x: 180, y: 548}, GRAV = 900, CR = 19, GH = 120;
+const cv = $('c'), cx = cv.getContext('2d'); let SC = 1;
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H), d = Math.min(devicePixelRatio || 1, 3); cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px'; cv.width = Math.round(W * s * d); cv.height = Math.round(H * s * d); SC = s * d; $('wrap').style.width = Math.floor(W * s) + 'px'; }
+addEventListener('resize', fit); fit();
+
+const G = {on: false, deck: [], i: 0, cur: null, fly: null, res: [], t: 0, wait: 0, drag: null, floats: [], fedN: 0, meal: 0, first: false};
+const gat = {x: 180, vx: 0, tw: 0, pose: 'idle', poseT: 0, squash: 1, bubble: null, bubT: 0, mood: 'meh', hop: 0};
+const basket = {x: 46, y: 150, r: 25}, lan = {on: false, px: 180, py: TOP, len: 118, a: 0, r: 15, x: 180, y: 164};
+const headY = () => FLOOR - GH * gat.squash * .64, headR = () => 34 * (.55 + .45 * gat.squash);
+
+function startDay() {
+  G.meal = S.days.includes(TODAY) ? (S.mealsToday && S.mealsToday.d === TODAY ? S.mealsToday.n : 1) : 0;
+  G.deck = makeDeck(G.meal); G.i = 0; G.res = []; G.fedN = 0; G.fly = null; G.on = true; G.first = S.meals === 0; G.wait = .3; G.cur = null; G.newWords = 0;
+  const r = rng(TODAY + 'room' + G.meal); basket.x = r() < .5 ? 46 : W - 46; basket.y = 128 + r() * 40; lan.len = 100 + r() * 40; lan.phase = r() * 6;
+  gat.x = 180; gat.bubble = null; say(R(['me hungry.', 'what is this.', 'you teach me.']), 2.2);
+}
+function load() { G.cur = G.deck[G.i]; G.cur.p = pred(G.cur); gat.mood = moodOf(G.cur.p); lan.on = !(G.first && G.i < 3); }
+function say(t, sec) { gat.bubble = t; gat.bubT = sec || 3; }
+function floatText(t, x, y, c) { G.floats.push({t, x, y, c, a: 1.4}); }
+
+function resolve(kind) {
+  const c = G.fly.card, m = moodOf(G.fly.p); G.fly = null; G.res.push({id: c.id, out: kind, p: c.p});
+  if (kind === 'fed') {
+    const before = B.n; S.eaten[c.id] = (S.eaten[c.id] || 0) + 1; for (const s of c.says) if (!S.sents.includes(s)) S.sents.push(s); if (S.sents.length > 600) S.sents = S.sents.slice(-600);
+    learn(c, 1); B = Br.build(S.sents); G.fedN++; const nw = B.n - before; G.newWords += nw;
+    gat.pose = 'eat'; gat.poseT = .7; gat.hop = 1; sfx.eat();
+    say((m === 'nope' ? R(['bleh. ', 'hm. ', 'ok ok. ']) : '') + Br.say(B, Br.toks(c.word)), 3.4);
+    floatText(nw ? '+' + nw + ' words' : 'knows it', gat.x, FLOOR + 30, '#249a62');
+    const l0 = Br.level(before), l1 = Br.level(B.n); if (l1 > l0) floatText('Gatboy is now a ' + Br.LEVELS[l1].name + '!', 180, DESK + 52, '#ff8a8e');
+  } else if (kind === 'bin') {
+    learn(c, 0); sfx.bin(); floatText('not for him', basket.x, basket.y - 34, '#6b6272');
+    if (m === 'want') { gat.pose = 'sad'; gat.poseT = 1.3; say(R(['hey. me want that.', 'no... my ' + c.word + '.', 'why.']), 2.2); } else if (Math.random() < .5) say(R(['ok. no ' + c.word + '.', 'bye ' + c.word + '.', 'good.']), 1.8);
+  } else { sfx.drop(); floatText('dropped', clamp(G.dropX || 180, 40, 320), DESK + 30, '#c9bfae'); if (m === 'want') { gat.pose = 'sad'; gat.poseT = 1.1; say(R(['aw.', 'me was ready.', 'again?']), 1.8); } }
+  save(); G.i++; G.cur = null; G.wait = .75;
+  if (G.i >= G.deck.length) { G.on = false; setTimeout(endDay, 1700); }
+}
+
+function step(dt) {
+  G.t += dt;
+  // lantern
+  lan.a = Math.sin(G.t * 1.35 + (lan.phase || 0)) * .62; lan.x = lan.px + Math.sin(lan.a) * lan.len; lan.y = lan.py + Math.cos(lan.a) * lan.len;
+  // Gatboy
+  const f = G.fly, p = f ? f.p : G.cur ? G.cur.p : .5, mood = moodOf(p); gat.mood = (f || G.cur) ? mood : 'meh';
+  let duck = false, target = null, sp = 36;
+  if (f && mood === 'want') { target = f.x; sp = 80 + (p - .62) * 420; }
+  else if (f && mood === 'nope') { const dx = gat.x - f.x; target = gat.x + (dx >= 0 ? 90 : -90); sp = 70 + (.38 - p) * 380; if (Math.hypot(dx, headY() - f.y) < 125 && f.y < DESK) duck = true; }
+  else { gat.tw -= dt; if (gat.tw <= 0) { gat.tw = 1.2 + Math.random() * 2.4; gat.wx = 70 + Math.random() * 220; } target = gat.wx; }
+  if (target != null && Math.abs(target - gat.x) > 3) gat.x += Math.sign(target - gat.x) * Math.min(sp * dt, Math.abs(target - gat.x));
+  gat.x = clamp(gat.x, 62, W - 62);
+  gat.squash += ((duck ? .6 : 1) - gat.squash) * Math.min(1, dt * 14);
+  if (gat.poseT > 0) { gat.poseT -= dt; if (gat.poseT <= 0) gat.pose = 'idle'; }
+  if (gat.bubT > 0) { gat.bubT -= dt; if (gat.bubT <= 0) gat.bubble = null; }
+  gat.hop = Math.max(0, gat.hop - dt * 3.2);
+  // card in the air
+  if (f) {
+    f.vy += GRAV * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += f.vr * dt; f.age += dt;
+    if (f.x < CR) { f.x = CR; f.vx = Math.abs(f.vx) * .8; f.b++; sfx.wall(); } if (f.x > W - CR) { f.x = W - CR; f.vx = -Math.abs(f.vx) * .8; f.b++; sfx.wall(); }
+    if (f.y < TOP + CR) { f.y = TOP + CR; f.vy = Math.abs(f.vy) * .7; f.b++; sfx.wall(); }
+    if (lan.on) { const dx = f.x - lan.x, dy = f.y - lan.y, d = Math.hypot(dx, dy); if (d < lan.r + CR && d > 0) { const nx = dx / d, ny = dy / d, vn = f.vx * nx + f.vy * ny; if (vn < 0) { f.vx -= 1.8 * vn * nx; f.vy -= 1.8 * vn * ny; f.b++; sfx.wall(); } f.x = lan.x + nx * (lan.r + CR); f.y = lan.y + ny * (lan.r + CR); } }
+    if (Math.hypot(f.x - gat.x, f.y - headY()) < headR() + CR - 4) return resolve('fed');
+    if (Math.hypot(f.x - basket.x, f.y - basket.y) < basket.r + CR - 6) return resolve('bin');
+    if (f.y > H + 30 || f.age > 8) { G.dropX = f.x; return resolve('drop'); }
+  } else if (G.on && !G.cur) { G.wait -= dt; if (G.wait <= 0) load(); }
+  for (const fl of G.floats) { fl.a -= dt; fl.y -= 22 * dt; } G.floats = G.floats.filter(fl => fl.a > 0);
+}
+
+// ---------- input: pull back anywhere on the lower half, let go ----------
+const pt = e => { const r = cv.getBoundingClientRect(); return {x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height}; };
+const pull = () => { if (!G.drag) return null; let dx = G.drag.sx - G.drag.x, dy = G.drag.sy - G.drag.y; const l = Math.hypot(dx, dy), m = Math.min(l, 140); if (l < 1) return {dx: 0, dy: 0, l: 0}; return {dx: dx / l * m, dy: dy / l * m, l: m}; };
+cv.addEventListener('pointerdown', e => { if (!G.on || !G.cur || G.fly) return; const p = pt(e); if (p.y < 300) return; G.drag = {sx: p.x, sy: p.y, x: p.x, y: p.y, id: e.pointerId}; try { cv.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+cv.addEventListener('pointermove', e => { if (G.drag && e.pointerId === G.drag.id) { const p = pt(e); G.drag.x = p.x; G.drag.y = p.y; } });
+const release = e => { if (!G.drag || e.pointerId !== G.drag.id) return; const pl = pull(); G.drag = null; if (!pl || pl.l < 16 || e.type === 'pointercancel') return; throwCard(pl.dx * 7.3, pl.dy * 7.3); };
+cv.addEventListener('pointerup', release); cv.addEventListener('pointercancel', release);
+function throwCard(vx, vy) { if (!G.cur || G.fly) return false; G.fly = {card: G.cur, p: G.cur.p, x: SL.x, y: SL.y, vx, vy, rot: 0, vr: (vx > 0 ? 1 : -1) * (2 + Math.random() * 3), age: 0, b: 0}; G.cur = null; sfx.throw(); return true; }
+
+// ---------- drawing ----------
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function wrap(c, text, maxW) { const out = []; let line = ''; for (const w of text.split(' ')) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
+function drawCard(c, card, x, y, rot, s) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); c.font = 'bold 13px "Trebuchet MS","Segoe UI",sans-serif'; const tw = Math.max(46, c.measureText(card.word).width + 20), h = 32;
+  c.fillStyle = 'rgba(0,0,0,.22)'; rr(c, -tw / 2 + 2, -h / 2 + 3, tw, h, 8); c.fill();
+  c.fillStyle = FL[card.f[0]].c; rr(c, -tw / 2, -h / 2, tw, h, 8); c.fill();
+  if (card.f[1]) { c.save(); rr(c, -tw / 2, -h / 2, tw, h, 8); c.clip(); c.fillStyle = FL[card.f[1]].c; c.fillRect(-tw / 2, h / 2 - 6, tw, 6); c.restore(); }
+  c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(card.word, 0, card.f[1] ? -2 : 0); c.restore();
+}
+function drawGat(c, x, footY, hgt, pose, sq, flip) {
+  const im = pic(pose); if (!im) { c.fillStyle = '#2a2433'; c.fillRect(x - 20, footY - hgt * sq, 40, hgt * sq); return; }
+  const w = hgt * im.naturalWidth / im.naturalHeight; c.save(); c.imageSmoothingEnabled = !ART.pixel; c.translate(x, footY); c.scale((flip ? -1 : 1) * (1 + (1 - sq) * .35), sq); c.drawImage(im, -w / 2, -hgt, w, hgt); c.restore();
+}
+function draw() {
+  const c = cx; c.setTransform(SC, 0, 0, SC, 0, 0); c.clearRect(0, 0, W, H);
+  // room
+  const g = c.createLinearGradient(0, 0, 0, FLOOR); g.addColorStop(0, '#ead9b4'); g.addColorStop(1, '#f4e7c8'); c.fillStyle = g; c.fillRect(0, 0, W, FLOOR);
+  if (roomImg && roomImg.complete && roomImg.naturalWidth) c.drawImage(roomImg, 0, TOP, W, DESK - TOP);
+  else { c.fillStyle = '#e3cfa2'; for (let x = 24; x < W; x += 78) c.fillRect(x, TOP, 3, FLOOR - TOP); c.fillStyle = '#8a5a34'; c.fillRect(0, FLOOR - 6, W, 6); const fg = c.createLinearGradient(0, FLOOR, 0, DESK); fg.addColorStop(0, '#d39a52'); fg.addColorStop(1, '#b97c3c'); c.fillStyle = fg; c.fillRect(0, FLOOR, W, DESK - FLOOR); }
+  // top bar
+  c.fillStyle = '#2a2433'; c.fillRect(0, 0, W, TOP);
+  c.fillStyle = '#f4ecd8'; c.font = 'bold 14px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('DAY ' + dayNo() + '  ·  ' + Br.LEVELS[Br.level(B.n)].name + '  ·  ' + B.n + ' words', 10, 16);
+  c.textAlign = 'right'; c.fillText(G.on || G.res.length ? Math.min(G.i + 1, PER_DAY) + ' / ' + PER_DAY : '', W - 10, 16);
+  let bx = 8; c.font = 'bold 9.5px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'left';
+  for (const f in FL) { const v = clamp((S.w[f] || 0) / 2.5, -1, 1); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(bx, 28, 62, 13); c.fillStyle = FL[f].c; if (v >= 0) c.fillRect(bx + 31, 28, 31 * v, 13); else c.fillRect(bx + 31 + 31 * v, 28, -31 * v, 13); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(bx + 30.5, 27, 1, 15); c.fillStyle = '#f4ecd8'; c.textAlign = 'center'; c.fillText(f, bx + 31, 35); bx += 69.5; }
+  // lantern
+  if (lan.on) { c.strokeStyle = '#5a4a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(lan.px, lan.py); c.lineTo(lan.x, lan.y - lan.r); c.stroke(); const lg = c.createRadialGradient(lan.x, lan.y, 2, lan.x, lan.y, lan.r); lg.addColorStop(0, '#fff3c2'); lg.addColorStop(1, '#f0a53a'); c.fillStyle = lg; c.beginPath(); c.arc(lan.x, lan.y, lan.r, 0, 7); c.fill(); c.strokeStyle = '#8a4b1c'; c.lineWidth = 2; c.stroke(); c.fillStyle = '#8a4b1c'; c.fillRect(lan.x - 7, lan.y - lan.r - 2, 14, 4); c.fillRect(lan.x - 7, lan.y + lan.r - 2, 14, 4); }
+  // basket
+  c.strokeStyle = '#5a4a3a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(basket.x - 16, TOP); c.lineTo(basket.x - 22, basket.y - 6); c.moveTo(basket.x + 16, TOP); c.lineTo(basket.x + 22, basket.y - 6); c.stroke();
+  c.fillStyle = '#9a6a3a'; c.beginPath(); c.moveTo(basket.x - 27, basket.y - 8); c.lineTo(basket.x + 27, basket.y - 8); c.lineTo(basket.x + 19, basket.y + 22); c.lineTo(basket.x - 19, basket.y + 22); c.closePath(); c.fill(); c.strokeStyle = '#6d4522'; c.lineWidth = 2; c.stroke();
+  c.strokeStyle = 'rgba(60,35,15,.45)'; c.lineWidth = 1; for (let k = -2; k <= 2; k++) { c.beginPath(); c.moveTo(basket.x + k * 9, basket.y - 8); c.lineTo(basket.x + k * 7, basket.y + 22); c.stroke(); }
+  c.fillStyle = '#6b6272'; c.font = 'bold 9px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText('NOT FOR HIM', clamp(basket.x, 40, W - 40), basket.y + 34);
+  // Gatboy
+  c.fillStyle = 'rgba(60,35,15,.25)'; c.beginPath(); c.ellipse(gat.x, FLOOR + 3, 38, 7, 0, 0, 7); c.fill();
+  const hopY = Math.sin(gat.hop * Math.PI) * 14; let pose = gat.pose;
+  if (pose === 'idle') { if (gat.squash < .9) pose = 'duck'; else if (gat.bubble) pose = 'talk'; else if (G.fly && gat.mood === 'want') pose = 'want'; else if ((G.fly || G.cur) && gat.mood === 'nope') pose = 'nope'; }
+  drawGat(c, gat.x, FLOOR + 2 - hopY, GH, pose, gat.squash, false);
+  if ((G.cur || G.fly) && gat.mood !== 'meh' && !gat.bubble) { const t = gat.mood === 'want' ? 'WANT' : 'NOPE'; c.font = 'bold 11px "Trebuchet MS","Segoe UI",sans-serif'; const w = c.measureText(t).width + 14; c.fillStyle = gat.mood === 'want' ? '#249a62' : '#6b6272'; rr(c, gat.x - w / 2, headY() - 78, w, 18, 9); c.fill(); c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(t, gat.x, headY() - 68.5); }
+  if (gat.bubble) { c.font = '13px "Trebuchet MS","Segoe UI",sans-serif'; const ls = wrap(c, gat.bubble, 190), w = Math.max(...ls.map(l => c.measureText(l).width)) + 20, h = ls.length * 16 + 14, x = clamp(gat.x - w / 2, 6, W - w - 6), y = Math.max(TOP + 4, headY() - 66 - h); c.fillStyle = '#fff'; c.strokeStyle = '#2a2433'; c.lineWidth = 2; rr(c, x, y, w, h, 10); c.fill(); c.stroke(); c.beginPath(); c.moveTo(gat.x - 6, y + h - 1); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h - 1); c.closePath(); c.fill(); c.beginPath(); c.moveTo(gat.x - 6, y + h); c.lineTo(gat.x, y + h + 9); c.lineTo(gat.x + 7, y + h); c.stroke(); c.fillStyle = '#2a2433'; c.textAlign = 'center'; c.textBaseline = 'middle'; ls.forEach((l, i) => c.fillText(l, x + w / 2, y + 15 + i * 16)); }
+  // desk
+  c.fillStyle = '#241f2b'; c.fillRect(0, DESK, W, H - DESK); c.fillStyle = '#322b3b'; c.fillRect(0, DESK, W, 4);
+  const pl = pull(), cxp = SL.x - (pl ? pl.dx * .55 : 0), cyp = SL.y - (pl ? pl.dy * .55 : 0);
+  c.strokeStyle = 'rgba(244,236,216,.22)'; c.lineWidth = 2; c.setLineDash([3, 5]); c.beginPath(); c.arc(SL.x, SL.y, 30, 0, 7); c.stroke(); c.setLineDash([]);
+  if (G.cur) {
+    if (pl && pl.l >= 16) { c.strokeStyle = 'rgba(244,236,216,.5)'; c.lineWidth = 2; c.beginPath(); c.moveTo(SL.x, SL.y); c.lineTo(cxp, cyp); c.stroke(); let x = SL.x, y = SL.y, vx = pl.dx * 7.3, vy = pl.dy * 7.3; c.fillStyle = 'rgba(244,236,216,.75)'; for (let k = 0; k < 11; k++) { for (let q = 0; q < 5; q++) { vy += GRAV * .009; x += vx * .009; y += vy * .009; if (x < CR || x > W - CR) vx = -vx * .8; } c.beginPath(); c.arc(x, y, 2.6 - k * .15, 0, 7); c.fill(); } }
+    drawCard(c, G.cur, cxp, cyp, 0, 1.12);
+    c.fillStyle = 'rgba(244,236,216,.6)'; c.font = '12px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.fillText(G.cur.f.join(' + '), SL.x, SL.y + 44);
+  }
+  for (let k = 1; k <= 2; k++) { const n = G.deck[G.i + k - (G.cur ? 0 : (G.fly ? 1 : 0))]; if (n && G.on) { c.globalAlpha = .55 - k * .15; drawCard(c, n, W - 62, H - 62 + k * 22, 0, .72); c.globalAlpha = 1; } }
+  if (G.fly) drawCard(c, G.fly.card, G.fly.x, G.fly.y, G.fly.rot, 1);
+  // hints for the very first cards
+  if (G.on && G.first && G.cur && !G.drag) { c.fillStyle = '#f4ecd8'; c.font = 'bold 14px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; const m = G.i === 0 ? 'Pull back and let go' : G.i === 1 ? 'Do not want him to learn it? Aim at the basket' : G.i === 3 ? 'The lantern is in the way. Use the walls' : ''; if (m) { c.fillText(m, 180, 430); if (G.i === 0) { const a = (G.t * 1.2) % 1; c.globalAlpha = 1 - a; c.beginPath(); c.arc(SL.x + a * 26, SL.y + 20 + a * 60, 9, 0, 7); c.fill(); c.globalAlpha = 1; } } }
+  for (const fl of G.floats) { c.globalAlpha = clamp(fl.a, 0, 1); c.font = 'bold 14px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#fff'; c.strokeText(fl.t, clamp(fl.x, 70, W - 70), fl.y); c.fillStyle = fl.c; c.fillText(fl.t, clamp(fl.x, 70, W - 70), fl.y); c.globalAlpha = 1; }
+}
+let last = 0, acc = 0;
+function frame(ts) { const dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; acc += dt; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+
+// ---------- start and end screens ----------
+function showStart() {
+  if ($('s-n')) $('s-n').textContent = B.n;
+  $('s-day').textContent = 'Day ' + dayNo();
+  if (S.meals > 0) { $('s-text').textContent = 'Your Gatboy is a ' + title() + '. He knows ' + B.n + ' words. ' + (S.days.includes(TODAY) ? 'He already ate today, but he will take more.' : 'A new hand of cards is ready.'); $('go').textContent = S.days.includes(TODAY) ? 'Feed him more' : 'Start day ' + dayNo(); }
+  $('start').hidden = false;
+}
+$('go').onclick = () => { $('start').hidden = true; startDay(); };
+let E = null;
+function endDay() {
+  S.meals++; if (!S.days.includes(TODAY)) S.days.push(TODAY); S.mealsToday = {d: TODAY, n: (S.mealsToday && S.mealsToday.d === TODAY ? S.mealsToday.n : 0) + 1}; save();
+  const fed = G.res.filter(r => r.out === 'fed').map(r => CARDS.find(c => c.id === r.id));
+  const fav = fed.length ? fed.slice().sort((a, b) => pred(b) - pred(a))[0] : null;
+  E = {fav, fedWords: fed.filter((c, i) => fed.indexOf(c) === i), fed: fed.length, day: S.days.length, title: title(), words: B.n, lvl: Br.LEVELS[Br.level(B.n)].name, line: ''};
+  $('e-day').textContent = 'Day ' + E.day + ' done'; $('e-title').textContent = E.title;
+  gat.pose = 'cheer'; gat.poseT = 4; sfx.end(); ask(); $('end').hidden = false; tally();
+}
+function ask() {
+  E.line = E.fav ? Br.say(B, Br.toks(E.fav.word)) : 'me hungry. no card today.';
+  $('e-text').textContent = E.fav ? 'He caught ' + E.fed + ' of ' + PER_DAY + ' cards and now knows ' + E.words + ' words. Above is how he explains his favourite one today.' : 'He caught nothing today, so he learned nothing. Feed him more.';
+  drawShare();
+  const text = E.fav ? 'Day ' + E.day + ' of raising my Gatboy (' + E.title + ', ' + E.words + ' words). I taught him "' + E.fav.word + '" and he said: "' + E.line + '" @Gulpasaur' : 'Day ' + E.day + ' of raising my Gatboy. He caught nothing. @Gulpasaur';
+  $('px').href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
+}
+function drawShare() {
+  const c = $('card').getContext('2d'), w = 1200, h = 675; c.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#ead9b4'); g.addColorStop(1, '#f4e7c8'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#e3cfa2'; for (let x = 60; x < w; x += 190) c.fillRect(x, 0, 6, 540);
+  c.fillStyle = '#8a5a34'; c.fillRect(0, 528, w, 12); c.fillStyle = '#c98d48'; c.fillRect(0, 540, w, 135);
+  c.fillStyle = 'rgba(60,35,15,.25)'; c.beginPath(); c.ellipse(225, 590, 130, 20, 0, 0, 7); c.fill();
+  drawGat(c, 225, 588, 400, E.fav ? 'cheer' : 'sad', 1, false);
+  c.fillStyle = '#b23a48'; c.font = 'bold 30px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText('DAY ' + E.day + '  ·  ' + E.lvl.toUpperCase() + '  ·  ' + E.words + ' WORDS', 440, 78);
+  c.fillStyle = '#2a2433'; c.font = 'bold 66px "Trebuchet MS","Segoe UI",sans-serif'; c.fillText('My Gatboy: ' + E.title, 440, 150, 720);
+  // speech bubble
+  let fs = 46, ls; do { c.font = fs + 'px "Trebuchet MS","Segoe UI",sans-serif'; ls = wrap(c, '"' + E.line + '"', 640); fs -= 4; } while (ls.length > 4 && fs > 26); fs += 4;
+  const bh = ls.length * (fs + 12) + 96, by = 190; c.fillStyle = '#fff'; c.strokeStyle = '#2a2433'; c.lineWidth = 5; rr(c, 440, by, 700, bh, 26); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(444, by + 70); c.lineTo(392, by + 104); c.lineTo(444, by + 122); c.closePath(); c.fill(); c.beginPath(); c.moveTo(442, by + 70); c.lineTo(392, by + 104); c.lineTo(442, by + 122); c.stroke();
+  if (E.fav) { c.font = 'bold 26px "Trebuchet MS","Segoe UI",sans-serif'; const tw = c.measureText(E.fav.word).width + 34; c.fillStyle = FL[E.fav.f[0]].c; rr(c, 470, by + 22, tw, 44, 12); c.fill(); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(E.fav.word, 487, by + 45); c.fillStyle = '#6b6272'; c.font = '24px "Trebuchet MS","Segoe UI",sans-serif'; c.fillText('his favourite today', 470 + tw + 16, by + 45); }
+  c.fillStyle = '#2a2433'; c.font = fs + 'px "Trebuchet MS","Segoe UI",sans-serif'; c.textBaseline = 'alphabetic'; ls.forEach((l, i) => c.fillText(l, 472, by + 84 + (i + 1) * (fs + 12) - 8));
+  if (E.fedWords.length) { c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = 'bold 22px "Trebuchet MS","Segoe UI",sans-serif'; let x = 440, y = by + bh + 44; c.fillStyle = '#6b6272'; c.fillText('fed today:', x, y); x += c.measureText('fed today:').width + 14; for (const cd of E.fedWords) { const tw = c.measureText(cd.word).width + 24; if (x + tw > 1150) { x = 440; y += 46; if (y > 560) break; } c.fillStyle = FL[cd.f[0]].c; rr(c, x, y - 18, tw, 36, 10); c.fill(); c.fillStyle = '#fff'; c.fillText(cd.word, x + 12, y + 1); x += tw + 10; } c.textBaseline = 'alphabetic'; }
+  c.fillStyle = '#2a2433'; c.font = 'bold 28px "Trebuchet MS","Segoe UI",sans-serif'; c.textAlign = 'right'; c.fillText('Raise yours: ' + SITE.replace('https://', '').replace(/\/$/, ''), 1160, 622); c.fillStyle = '#b23a48'; c.fillText('@Gulpasaur', 1160, 656);
+}
+$('again').onclick = ask;
+$('save').onclick = () => { const a = document.createElement('a'); a.download = 'gatboy_day' + E.day + '.png'; a.href = $('card').toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove(); };
+$('more').onclick = () => { $('end').hidden = true; $('all').hidden = true; startDay(); };
+// shared tally (only when a tally server is set): one count for today's favourite, then today's top three from everyone
+async function tally() {
+  if (!API || !E.fav) return;
+  const call = async (path, body) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 3500); try { const r = await fetch(API + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), signal: ac.signal} : {signal: ac.signal}); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); } };
+  if (!(S.sent || []).includes(TODAY)) { const r = await call('/v1/count', {app: 'gat', key: TODAY + ':' + E.fav.id}); if (r) { S.sent = (S.sent || []).concat(TODAY).slice(-5); save(); } }
+  const r = await call('/v1/counts?app=gat&prefix=' + TODAY + ':'); if (!r || !r.counts) return; const rows = Object.entries(r.counts).sort((a, b) => b[1] - a[1]);
+  const top = rows.slice(0, 3).map(x => { const cd = CARDS.find(c => c.id === x[0].slice(TODAY.length + 1)); return cd ? cd.word + ' (' + x[1] + ')' : null; }).filter(Boolean);
+  if (top.length) { $('all').textContent = 'Favourites of every Gatboy today: ' + top.join(', '); $('all').hidden = false; }
+}
+showStart();
+// for tests and for the curious
+window.gat = {S: () => S, G, gatboy: gat, basket, lan, throwCard, say: w => Br.say(B, Br.toks(w)), brain: () => B, title, pred, headY, SL, E: () => E};
+})();
+</script>
+</body>
+</html>
