@@ -57,7 +57,8 @@ function stepCore(G,dt,fx){const g=G.g;if(G.phase!=='run')return;const r=G.rp=sp
       const close=Math.max(1,Math.min(5,1+4*(P.near-d)/P.span)),pts=close*G.chain;G.score+=pts;G.chain=Math.min(P.chainMax,G.chain+P.chainUp);G.charge=1;g.r=Math.min(P.grMax,P.gr+P.grow*G.eaten);fx.eat&&fx.eat(it,close,pts)}}
   if(G.t>=P.len){G.phase='done';G.why='clear';G.score+=P.clear;fx.die&&fx.die(null)}}
 // a turn is free once per firefly; a second turn before the next firefly throws the chain away
-function tap(G,fx){if(G.phase!=='run')return false;G.g.dir*=-1;G.taps++;if(G.charge>0)G.charge=0;else if(G.chain>1){G.chain=1;G.wasted++;fx&&fx.waste&&fx.waste()}return true}
+function danger(G){const r=G.rp,g=G.g;let gx=g.x,dir=g.dir;for(let t=0;t<.75;t+=1/30){gx+=dir*r.vx/30;if(gx<g.r){gx=g.r;dir=1}if(gx>W-g.r){gx=W-g.r;dir=-1}for(const it of G.items)if(it.kind==='thorn'&&Math.hypot(it.x-gx,it.y+r.vy*t-P.gy)<(g.r+P.hr)*P.hit+12)return true}return false}
+function tap(G,fx){if(G.phase!=='run')return false;const dodge=danger(G);G.g.dir*=-1;G.taps++;if(dodge){G.dodges=(G.dodges||0)+1;fx&&fx.dodge&&fx.dodge()}else if(G.charge>0)G.charge=0;else if(G.chain>1){G.chain=1;G.wasted++;fx&&fx.waste&&fx.waste()}return true}
 // ---------- live state ----------
 let G=newGame();const S={stop:0,lean:0,go:0,lost:0,mode:'ready',parts:[],pops:[],shake:0,flash:0,sq:0,blink:2,t:0,endAt:0,trail:[],combo:0,stars:[],best:+localStorage['gulpCourse'+DAY]||0,newBest:false};
 for(let i=0;i<46;i++)S.stars.push({x:Math.random()*W,y:Math.random()*H,z:.25+Math.random()*.75});
@@ -66,6 +67,7 @@ function record(){S.newBest=G.score>S.best+.004;if(S.newBest){S.best=G.score;loc
 const HOT='#ff9a3d';
 const FX={eat(it,close,pts){S.sq=1;S.stop=close>2.5?.08:.04;burst(it.x,P.gy-8,close>2.5?HOT:YEL,close>2.5?22:12,close>2.5?300:210);burst(it.x,P.gy-8,'#fff',5,120);const st=Math.round((G.chain-1.5)*4);tone(523*Math.pow(2,st/12),.08,'triangle',.2);tone(1046*Math.pow(2,st/12),.1,'sine',.1,0,.04);if(close>2.5){tone(1568,.12,'square',.07,0,.07);S.shake=Math.max(S.shake,.35)}
     S.pops.push({x:it.x,y:P.gy-G.g.r-16,t:0,txt:'+'+pts.toFixed(1),col:close>2.5?HOT:YEL,big:close>2.5});buzz(close>2.5?[12,20,12]:8)},
+  dodge(){S.pops.push({x:G.g.x,y:P.gy-G.g.r-30,t:0,txt:'DODGE',col:'#7be0a4'});tone(880,.05,'square',.06)},
   waste(){S.pops.push({x:G.g.x,y:P.gy-G.g.r-30,t:0,txt:'CHAIN LOST',col:PINK});tone(300,.18,'sawtooth',.14,.5);S.shake=Math.max(S.shake,.3);S.lost=.5;buzz(30)},
   wall(){tone(140,.05,'square',.06);S.sq=Math.max(S.sq,.5)},
   die(it){S.mode='over';S.endAt=performance.now();if(G.phase==='dead'){S.shake=1.25;S.flash=1;burst(G.g.x,P.gy,GRN,24,300);if(it)burst(it.x,it.y,PINK,14,240);noise(.4,.5);tone(170,.45,'sawtooth',.25,.25);buzz([60,40,90])}else{[523,659,784,1046,1318].forEach((f,i)=>tone(f,.2,'triangle',.18,0,i*.08));burst(G.g.x,P.gy,'#7be0a4',30,320);buzz([10,30,10,30,10])}record();finish()}};
@@ -110,24 +112,25 @@ function draw(){x.setTransform(scale,0,0,scale,0,0);x.fillStyle=BG;x.fillRect(0,
     const cc=S.lost>0?PINK:G.chain>1?'#7be0a4':DIM;T(x,'×'+G.chain.toFixed(1),28+nw,50,'400 20px Chango,Impact,sans-serif',cc,'left');x.font='400 20px Chango,Impact,sans-serif';const cw=x.measureText('×'+G.chain.toFixed(1)).width;
     // the free turn: lit while the next tap costs nothing
     x.beginPath();x.arc(42+nw+cw,43,6,0,7);if(G.charge>0){x.fillStyle='#7be0a4';x.fill()}else{x.strokeStyle=G.chain>1?PINK:DIM;x.lineWidth=2;x.stroke()}
-    T(x,G.charge>0?'free turn':G.chain>1?'turn = chain lost':'',54+nw+cw,47,'800 11px Nunito,sans-serif',G.charge>0?DIM:PINK,'left');
     T(x,'#'+COURSE,W-62,34,'800 13px Nunito,sans-serif',DIM,'right');if(S.best)T(x,'best '+S.best.toFixed(2),W-62,52,'800 12px Nunito,sans-serif',DIM,'right');
     const k=Math.min(1,G.t/P.len);x.fillStyle='rgba(255,243,214,.1)';x.beginPath();x.roundRect(16,64,W-32,6,3);x.fill();x.fillStyle=CREAM;x.beginPath();x.roundRect(16,64,Math.max(6,(W-32)*k),6,3);x.fill()}};
   scene(x,true);
   if(m!=='ready'){x.fillStyle='#101d2e';x.fillRect(-20,-20,W+40,96);x.fillStyle='rgba(255,243,214,.12)';x.fillRect(0,76,W,1.5)}hud();
   for(const p of S.parts){x.globalAlpha=1-p.t/p.life;x.fillStyle=p.col;x.beginPath();x.arc(p.x,p.y,p.s,0,7);x.fill()}x.globalAlpha=1;
-  for(const p of S.pops){const a=p.t/.7;x.globalAlpha=1-a*a;T(x,p.txt,Math.max(40,Math.min(W-40,p.x)),p.y-a*30,'400 '+(p.big?26:19)+'px Chango,Impact,sans-serif',p.col||YEL)}x.globalAlpha=1;
+  for(const p of S.pops){const a=p.t/.7;x.globalAlpha=1-a*a;x.font='400 '+(p.big?26:19)+'px Chango,Impact,sans-serif';const hw=x.measureText(String(p.txt)).width/2+8;T(x,p.txt,Math.max(hw,Math.min(W-hw,p.x)),p.y-a*30,x.font,p.col||YEL)}x.globalAlpha=1;
   if(m==='play'&&S.go>0){x.globalAlpha=Math.min(1,S.go*3);T(x,'GO',W/2,270,'400 60px Chango,Impact,sans-serif',CREAM);x.globalAlpha=1}
   if(m==='play'&&G.t<4&&S.best===0){x.globalAlpha=.6+.4*Math.sin(S.t*5);T(x,matchMedia('(pointer:coarse)').matches?'TAP to turn around':'CLICK or SPACE to turn around',W/2,H-64,'800 18px Nunito,sans-serif',CREAM);x.globalAlpha=1}
   if(m==='ready'){T(x,'GULP DASH',W/2,138,'400 40px Chango,Impact,sans-serif',YEL,'center',W-36);T(x,"TODAY'S COURSE  #"+COURSE,W/2,166,'800 14px Nunito,sans-serif','#7be0a4');T(x,'Gulp never stops. One tap turns it around.',W/2,204,'800 16px Nunito,sans-serif',CREAM,'center',W-24);
     x.save();x.translate(60,250);fly(x,P.fr,S.t,0);x.restore();T(x,'far from a thorn: 1 point',82,256,'800 15px Nunito,sans-serif',CREAM,'left');
     x.save();x.translate(46,292);thorn(x,P.hr*.8,S.t);x.restore();x.save();x.translate(68,292);fly(x,P.fr,S.t,1);x.restore();T(x,'hugging a thorn: up to 5',90,298,'800 15px Nunito,sans-serif',HOT,'left');
-    T(x,'Each firefly grows your chain and buys one free turn.',W/2,340,'700 13.5px Nunito,sans-serif',DIM,'center',W-24);T(x,'Turn twice without eating and the chain is gone.',W/2,360,'700 13.5px Nunito,sans-serif',DIM,'center',W-24);
+    T(x,'×1.5',42,346,'400 20px Chango,Impact,sans-serif','#7be0a4','left');x.beginPath();x.arc(110,339,6,0,7);x.fillStyle='#7be0a4';x.fill();T(x,'every firefly: chain +0.5',126,338,'800 14.5px Nunito,sans-serif',CREAM,'left');T(x,'and one free turn (green light)',126,356,'800 14.5px Nunito,sans-serif',CREAM,'left');
+    T(x,'×1.0',42,396,'400 20px Chango,Impact,sans-serif',PINK,'left');x.beginPath();x.arc(110,389,6,0,7);x.strokeStyle=PINK;x.lineWidth=2;x.stroke();T(x,'turn again before eating:',126,388,'800 14.5px Nunito,sans-serif',CREAM,'left');T(x,'the chain is gone',126,406,'800 14.5px Nunito,sans-serif',PINK,'left');
+    T(x,'Turning away from a thorn is always free.',W/2,440,'800 14px Nunito,sans-serif','#7be0a4','center',W-24);
     x.globalAlpha=.6+.4*Math.sin(S.t*4);x.beginPath();x.roundRect(70,H-110,220,56,28);x.fillStyle=YEL;x.fill();x.globalAlpha=1;T(x,matchMedia('(pointer:coarse)').matches?'Tap to start':'Click or press Space',W/2,H-75,'800 19px Nunito,sans-serif','#10291c');
     if(S.best)T(x,"Your best on today's course: "+S.best.toFixed(2),W/2,H-30,'800 13px Nunito,sans-serif',DIM)}
   if(m==='over'){const k=Math.min(1,(performance.now()-S.endAt)/300),ok=G.phase==='done';x.fillStyle='rgba(8,14,22,'+.76*k+')';x.fillRect(-20,-20,W+40,H+40);x.globalAlpha=k;
     T(x,ok?'COURSE #'+COURSE+' CLEARED  +'+P.clear:'PRICKED AT '+G.t.toFixed(1)+'s OF '+P.len,W/2,150,'800 15px Nunito,sans-serif',ok?'#7be0a4':PINK);T(x,G.score.toFixed(2),W/2,232,'400 70px Chango,Impact,sans-serif',YEL,'center',W-30);
-    T(x,G.eaten+' of '+G.flies+' fireflies  ·  '+G.taps+' turns  ·  '+G.wasted+' chains lost',W/2,264,'800 14px Nunito,sans-serif',CREAM,'center',W-24);T(x,line(G.score),W/2,300,'800 17px Nunito,sans-serif',CREAM,'center',W-30);
+    T(x,G.eaten+' of '+G.flies+' fireflies  ·  '+G.taps+' turns  ·  '+G.wasted+(G.wasted===1?' chain lost':' chains lost'),W/2,264,'800 14px Nunito,sans-serif',CREAM,'center',W-24);T(x,line(G.score),W/2,300,'800 17px Nunito,sans-serif',CREAM,'center',W-30);
     T(x,S.newBest?"New best on today's course":"Today's course best: "+S.best.toFixed(2),W/2,330,'800 14px Nunito,sans-serif',S.newBest?'#7be0a4':DIM);
     if(k>=1){x.globalAlpha=.88+.12*Math.sin(S.t*6);x.beginPath();x.roundRect(60,378,240,60,30);x.fillStyle=YEL;x.fill();T(x,'Same course, once more',W/2,415,'800 18px Nunito,sans-serif','#10291c')}x.globalAlpha=1}
   $('fl').style.opacity=S.flash>0?S.flash*.35:0}
