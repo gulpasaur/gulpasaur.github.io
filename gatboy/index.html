@@ -335,16 +335,17 @@ async function tally() {
   const top = rows.slice(0, 3).map(x => { const cd = CARDS.find(c => c.id === x[0].slice(TODAY.length + 1)); return cd ? cd.word + ' (' + x[1] + ')' : null; }).filter(Boolean);
   if (top.length) { $('all').textContent = 'Favourites of every Gatboy today: ' + top.join(', '); $('all').hidden = false; }
 }
-// ---------- the coin line: coin.json {"mint": ""} = not launched, {"mint": "<token address>"} = launched. Links only: no wallet connect, no signing ----------
+// ---------- the coin line: coin.json {"mint": ""} = none yet, {"mint": "<token address>"} or {"mints": ["<address>", ...]} = launched. Links only: no wallet connect, no signing ----------
 const COIN_WALLET = '5UVyce7Uo8CteqhZm6Zsoj8Qt3dGTDrspD4DCZvyrHBL';
-function coinLine(mint) {
-  const ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint), link = (t, u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; return a; };
-  const wal = () => link(COIN_WALLET, 'https://pump.fun/profile/' + COIN_WALLET), end = ' No promises about price.';
-  document.querySelectorAll('.coin').forEach(p => p.replaceChildren(...(ok ? ['Our one coin, named after one of our own shorts or posts: ', link(mint, 'https://pump.fun/coin/' + mint), ' on pump.fun, launched once from wallet ', wal(), '. A coin from any other wallet is not ours. The developer bought 0.3 SOL of it at launch and can sell it; the rules are in the coin\'s description.' + end]
-    : mint === '' ? ['We have no coin yet. If we launch one, it is one coin, one time, named after one of our own shorts or posts, on pump.fun, from wallet ', wal(), '. A coin from any other wallet is not ours.' + end]
-    : ['Our coin: the status could not be loaded. Our only launch wallet is ', wal(), '.' + end])));
+const coinList = j => { const L = j && (Array.isArray(j.mints) ? j.mints : typeof j.mint === 'string' ? (j.mint.trim() ? [j.mint] : []) : null); return L && L.every(m => typeof m === 'string' && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m.trim())) ? L.map(m => m.trim()) : null; };
+function coinLine(mints) {
+  const link = (t, u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; return a; };
+  const wal = () => link(COIN_WALLET, 'https://pump.fun/profile/' + COIN_WALLET), end = ' A coin from any other wallet is not ours. No promises about price.';
+  document.querySelectorAll('.coin').forEach(p => p.replaceChildren(...(!mints ? ['Our coins: the list could not be loaded. Our only launch wallet is ', wal(), '.' + end]
+    : !mints.length ? ['We have no coin yet. We may launch more than one and make no promise about how many. Each is named after one of our own shorts or posts, on pump.fun, from wallet ', wal(), '.' + end]
+    : ['Our coins so far, each named after one of our own shorts or posts, on pump.fun: ', ...mints.flatMap((m, i) => [i ? ', ' : '', link(m, 'https://pump.fun/coin/' + m)]), '. All from wallet ', wal(), ', and there may be more. The developer buys some of each coin at launch and can sell it; the rules are in each coin\'s description.' + end])));
 }
-fetch('coin.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => coinLine(j && typeof j.mint === 'string' ? j.mint.trim() : null)).catch(() => coinLine(null));
+fetch('coin.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => coinLine(coinList(j))).catch(() => coinLine(null));
 document.querySelectorAll('.l-yt').forEach(a => a.href = YT_URL); document.querySelectorAll('.l-x').forEach(a => { a.href = X_URL; a.textContent = 'X @' + X_HANDLE; });
 showStart();
 // for tests and for the curious
