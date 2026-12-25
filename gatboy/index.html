@@ -52,8 +52,8 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
         <li><b>3</b>Throw a card in the basket to teach him it is not for him.</li>
       </ul>
       <button class="go" id="go">Start</button>
-      <p class="links">Gatboy also has short videos and a daily word: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
-      <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only and is never sent anywhere. The page adds 1 to a public visit counter (abacus.jasoncameron.dev) once a day: for the visit, for arriving from YouTube or X, and for finishing a day. Only the counter name is sent.</p>
+      <p class="links">Gatboy is also on: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
+      <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only and is never sent anywhere. The page adds 1 to a public visit counter (abacus.jasoncameron.dev) once a day: for the visit, for arriving from YouTube or X, and for finishing a day. The page sends only the counter name; like any web request, that service can also see your IP address and that the request came from this site.</p>
     </div>
   </div>
   <div id="end" class="ov" hidden>
@@ -122,7 +122,7 @@ function title() {
 function rng(str) { let h = 1779033703 ^ str.length; for (let i = 0; i < str.length; i++) { h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; } let a = h >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function makeDeck(meal) {
   const r = rng(TODAY + ':' + meal), pool = CARDS.filter(c => !c.day || c.day <= TODAY).map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const forced = meal === 0 ? pool.filter(c => c.day === TODAY).slice(0, 4) : [];
+  const YEST = new Date(Date.parse(TODAY + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10), forced = meal === 0 ? CARDS.filter(c => c.day === TODAY).reverse().concat(CARDS.filter(c => c.day === YEST).reverse()).slice(0, 4) : [];
   const rest = pool.filter(c => !forced.includes(c)).sort((a, b) => (S.eaten[a.id] || 0) - (S.eaten[b.id] || 0));
   const d = forced.concat(rest).slice(0, PER_DAY);
   if (forced.length) { const tail = d.slice(1).map(c => [r(), c]).sort((a, b) => a[0] - b[0]).map(x => x[1]); return [d[0]].concat(tail); }

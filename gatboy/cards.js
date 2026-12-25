@@ -4,10 +4,13 @@
 //   f     one or two flavours: chaos, cozy, salty, brainy, hype
 //   says  3 short plain sentences that use the word. Gatboy learns to talk from these, so write them the way he should talk.
 //   yt    optional address of Gatboy's short video about this card: shown as a link at the end of a day when he ate it
-//   day   optional 'YYYY-MM-DD' (UTC). A card with a day is always in that day's deck: use it for the meme @Gulpasaur posts that day.
+//   day   optional 'YYYY-MM-DD' in UTC (Korean time before 09:00 is still the day before). The card is always in the deck on that day and the day after;
+//         use the day the short or post went public. At most 4 such cards per deck, newest day first; put a fifth on the next day.
 window.GAT_CARDS = [
   {id:'bulb', word:'one dead bulb', f:['salty','cozy'], day:'2026-12-24', yt:'https://www.youtube.com/shorts/HAx_lcpClO8', says:['one dead bulb is when every light turns on but one.','the string has a hundred lights and you only see the one dead bulb.','one dead bulb means the whole string must come down again.']},
-  {id:'jar', word:'the empty jar', f:['cozy','salty'], day:'2026-12-25', yt:'https://www.youtube.com/shorts/rswRy5dOlEA', says:['the empty jar is the small one that the full jars laugh at.','every lid comes off and only the empty jar has nothing to show.','when the roof starts to leak the empty jar is the one you want.']},
+  {id:'jar', word:'the empty jar', f:['cozy','salty'], day:'2026-12-24', yt:'https://www.youtube.com/shorts/rswRy5dOlEA', says:['the empty jar is the small one that the full jars laugh at.','every lid comes off and only the empty jar has nothing to show.','when the roof starts to leak the empty jar is the one you want.']},
+  {id:'kite', word:'the patched kite', f:['cozy','hype'], day:'2026-12-24', yt:'https://www.youtube.com/shorts/ZuNk42Q7AyE', says:['the patched kite is the small one that will not fly.','four big kites are up and the patched kite is still on the ground.','when the wind stops you look at the patched kite again.']},
+  {id:'deer', word:'one more deer', f:['chaos','hype'], day:'2026-12-24', yt:'https://www.youtube.com/shorts/G9jCEiUnfB4', says:['one more deer is what you get for every tap on the heart.','you tap again and one more deer is in the yard.','nobody stops at one more deer and the roof is next.']},
   {id:'grass', word:'touch grass', f:['salty','cozy'], says:['touch grass means go outside for one minute.','people say touch grass when you are online too long.','the grass is real and it is free.']},
   {id:'ratio', word:'ratio', f:['salty','hype'], says:['ratio is when the reply gets more likes than the post.','a ratio means the crowd picked the other side.','nobody wants the ratio but everybody wants to watch it.']},
   {id:'main', word:'main character', f:['hype','chaos'], says:['main character is when you act like the whole street is your movie.','today the main character is you and the music is loud.','every main character needs a slow walk in the rain.']},
