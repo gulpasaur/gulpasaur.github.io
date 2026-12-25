@@ -33,6 +33,7 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
 #all{font-size:13px;margin:8px 0 0}
 .links{font-size:13px;margin:10px 0 0;color:#6b6272}.links a{display:inline-block;margin-left:6px;padding:4px 10px;border-radius:999px;background:#2a2433;color:#f4ecd8;text-decoration:none;font-weight:700}
 .hero{float:right;width:96px;height:120px;margin:-6px -4px 4px 8px}
+.coin{font-size:12.5px;line-height:1.4;margin:10px 0 0;color:#6b6272;overflow-wrap:anywhere}.coin a{color:#b23a48;font-weight:700}.coin:empty{display:none}
 .vid{font-size:14px;margin:10px 0 0;padding:9px 11px;border-radius:10px;background:#e2d5b6}.vid a{color:#b23a48;font-weight:700}
 #mute{position:absolute;right:8px;bottom:8px;background:rgba(255,255,255,.08);color:#f4ecd8;font-size:12px;padding:6px 9px;border-radius:8px;font-weight:400}
 </style>
@@ -53,6 +54,7 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
       </ul>
       <button class="go" id="go">Start</button>
       <p class="links">Gatboy is also on: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
+      <p class="coin"></p>
       <p class="small" id="s-note">A new hand of 12 cards every day (the day changes at 00:00 UTC). Your Gatboy is saved in this browser only and is never sent anywhere. The page adds 1 to a public visit counter (abacus.jasoncameron.dev) once a day: for the visit, for arriving from YouTube or X, and for finishing a day. The page sends only the counter name; like any web request, that service can also see your IP address and that the request came from this site.</p>
     </div>
   </div>
@@ -69,6 +71,7 @@ button,a.btn{font:inherit;font-weight:700;font-size:15px;border:0;border-radius:
       <p id="vid" class="vid" hidden></p>
       <p class="small">A new hand of 12 cards tomorrow (00:00 UTC).</p>
       <p class="links">More Gatboy: <a class="l-yt" target="_blank" rel="noopener">YouTube shorts</a> <a class="l-x" target="_blank" rel="noopener">X</a></p>
+      <p class="coin"></p>
     </div>
   </div>
   <button id="mute">sound on</button>
@@ -332,6 +335,16 @@ async function tally() {
   const top = rows.slice(0, 3).map(x => { const cd = CARDS.find(c => c.id === x[0].slice(TODAY.length + 1)); return cd ? cd.word + ' (' + x[1] + ')' : null; }).filter(Boolean);
   if (top.length) { $('all').textContent = 'Favourites of every Gatboy today: ' + top.join(', '); $('all').hidden = false; }
 }
+// ---------- the coin line: coin.json {"mint": ""} = not launched, {"mint": "<token address>"} = launched. Links only: no wallet connect, no signing ----------
+const COIN_WALLET = '5UVyce7Uo8CteqhZm6Zsoj8Qt3dGTDrspD4DCZvyrHBL';
+function coinLine(mint) {
+  const ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint), link = (t, u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; return a; };
+  const wal = () => link(COIN_WALLET, 'https://pump.fun/profile/' + COIN_WALLET), end = ' No promises about price.';
+  document.querySelectorAll('.coin').forEach(p => p.replaceChildren(...(ok ? ['Gatboy coin: ', link(mint, 'https://pump.fun/coin/' + mint), ' on pump.fun, launched once from wallet ', wal(), '. Any other Gatboy coin is not ours. The developer bought 0.3 SOL of it at launch and can sell it; the rules are in the coin\'s description.' + end]
+    : mint === '' ? ['Gatboy coin: not launched yet. If it launches, it launches once, on pump.fun, from wallet ', wal(), '. Any other Gatboy coin is not ours.' + end]
+    : ['Gatboy coin: the status could not be loaded. Our only launch wallet is ', wal(), '.' + end])));
+}
+fetch('coin.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => coinLine(j && typeof j.mint === 'string' ? j.mint.trim() : null)).catch(() => coinLine(null));
 document.querySelectorAll('.l-yt').forEach(a => a.href = YT_URL); document.querySelectorAll('.l-x').forEach(a => { a.href = X_URL; a.textContent = 'X @' + X_HANDLE; });
 showStart();
 // for tests and for the curious
