@@ -340,9 +340,9 @@ const COIN_WALLET = '5UVyce7Uo8CteqhZm6Zsoj8Qt3dGTDrspD4DCZvyrHBL';
 function coinLine(mint) {
   const ok = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint), link = (t, u) => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t; return a; };
   const wal = () => link(COIN_WALLET, 'https://pump.fun/profile/' + COIN_WALLET), end = ' No promises about price.';
-  document.querySelectorAll('.coin').forEach(p => p.replaceChildren(...(ok ? ['Gatboy coin: ', link(mint, 'https://pump.fun/coin/' + mint), ' on pump.fun, launched once from wallet ', wal(), '. Any other Gatboy coin is not ours. The developer bought 0.3 SOL of it at launch and can sell it; the rules are in the coin\'s description.' + end]
-    : mint === '' ? ['Gatboy coin: not launched yet. If it launches, it launches once, on pump.fun, from wallet ', wal(), '. Any other Gatboy coin is not ours.' + end]
-    : ['Gatboy coin: the status could not be loaded. Our only launch wallet is ', wal(), '.' + end])));
+  document.querySelectorAll('.coin').forEach(p => p.replaceChildren(...(ok ? ['Our one coin, named after one of our own shorts or posts: ', link(mint, 'https://pump.fun/coin/' + mint), ' on pump.fun, launched once from wallet ', wal(), '. A coin from any other wallet is not ours. The developer bought 0.3 SOL of it at launch and can sell it; the rules are in the coin\'s description.' + end]
+    : mint === '' ? ['We have no coin yet. If we launch one, it is one coin, one time, named after one of our own shorts or posts, on pump.fun, from wallet ', wal(), '. A coin from any other wallet is not ours.' + end]
+    : ['Our coin: the status could not be loaded. Our only launch wallet is ', wal(), '.' + end])));
 }
 fetch('coin.json', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(j => coinLine(j && typeof j.mint === 'string' ? j.mint.trim() : null)).catch(() => coinLine(null));
 document.querySelectorAll('.l-yt').forEach(a => a.href = YT_URL); document.querySelectorAll('.l-x').forEach(a => { a.href = X_URL; a.textContent = 'X @' + X_HANDLE; });
